@@ -1,6 +1,7 @@
 # Keycloak: who people and agents are. One realm, "platform", imported at
 # start from platform/access/identity/realm/platform-realm.json (the
-# installer creates the ConfigMap). Demo setup: development mode with its
+# installer creates the ConfigMap), with the sign-in window in the look of
+# the portal branding (platform/access/identity/theme/README.md). Demo setup: development mode with its
 # embedded database, so the realm is imported again on every restart and
 # sign-ins do not survive one.
 #
@@ -104,10 +105,33 @@ spec:
             - name: realm
               mountPath: /opt/keycloak/data/import
               readOnly: true
+            # The "brand" login theme (platform/access/identity/theme),
+            # written from the portal branding by the installer.
+            - name: theme
+              mountPath: /opt/keycloak/themes/brand/login/theme.properties
+              subPath: theme.properties
+              readOnly: true
+            - name: theme
+              mountPath: /opt/keycloak/themes/brand/login/messages/messages_en.properties
+              subPath: messages_en.properties
+              readOnly: true
+            - name: theme
+              mountPath: /opt/keycloak/themes/brand/login/messages/messages_es.properties
+              subPath: messages_es.properties
+              readOnly: true
+            - name: theme-resources
+              mountPath: /opt/keycloak/themes/brand/login/resources
+              readOnly: true
       volumes:
         - name: realm
           configMap:
             name: keycloak-realm
+        - name: theme
+          configMap:
+            name: keycloak-theme
+        - name: theme-resources
+          configMap:
+            name: keycloak-theme-resources
 ---
 apiVersion: v1
 kind: Service

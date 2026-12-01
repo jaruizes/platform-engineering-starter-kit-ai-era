@@ -12,6 +12,7 @@ import {
   Tabs,
   Typography,
   makeStyles,
+  type Theme,
 } from '@material-ui/core';
 import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import AgentIcon from '@material-ui/icons/Memory';
@@ -30,12 +31,19 @@ import type { Activity, Environment, Overview } from '../types';
 import { PendingApproval } from './AiPlatformPage';
 import { ago, until, useOverview } from './useOverview';
 
+const heroBase = (theme: Theme) =>
+  theme.palette.type === 'dark'
+    ? theme.palette.background.paper
+    : theme.palette.text.primary;
+
 const useStyles = makeStyles(theme => ({
   hero: {
     padding: theme.spacing(4, 4, 3),
     borderRadius: 12,
     color: '#fff',
-    background: `linear-gradient(120deg, ${theme.palette.navigation.background} 0%, ${theme.palette.navigation.background} 45%, ${theme.palette.primary.dark} 130%)`,
+    // The dark color of the brand (the text color of a light theme), going
+    // to the primary one.
+    background: `linear-gradient(120deg, ${heroBase(theme)} 0%, ${heroBase(theme)} 45%, ${theme.palette.primary.dark} 130%)`,
     position: 'relative',
     overflow: 'hidden',
   },

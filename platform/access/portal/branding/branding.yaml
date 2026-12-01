@@ -11,11 +11,35 @@ app:
   title: Platform Starter Kit
   branding:
     # Files of this folder. Remove a line to show the Backstage one.
-    logo: logo.svg          # sidebar open: wide logo, about 4:1
-    logoIcon: logo-icon.svg # sidebar closed: square icon
-    favicon: logo-icon.svg  # browser tab: .ico, .png or .svg
+    logo: logo.svg                   # sidebar open and sign-in: wide logo, about 4:1
+    logoIcon: logo-icon.svg          # sidebar closed: square icon
+    logoOnDark: logo-white.svg       # the same logos for the dark theme
+    logoIconOnDark: logo-icon-white.svg
+    favicon: logo-icon.svg           # browser tab: .ico, .png or .svg
+    # The colors and the font of the portal (light and dark themes) and of the
+    # Keycloak sign-in window.
+    theme:
+      primary: '#FF4745'   # buttons, links, selected item (Pantone 178 C)
+      dark: '#181F2C'      # text, titles and dark parts (Pantone 296 C)
+      # The first font is the brand one. Graphik has a commercial license:
+      # put its webfonts in this folder and uncomment the fonts below. Until
+      # then (or on computers without it) the next font of the list is used.
+      fontFamily: 'Graphik, "Helvetica Neue", Helvetica, Arial, sans-serif'
+      # fonts:
+      #   - { family: Graphik, weight: 400, file: Graphik-Regular-Web.woff2 } # text
+      #   - { family: Graphik, weight: 500, file: Graphik-Medium-Web.woff2 }  # titles
+    # The page before signing in: an illustration on the left, the logo, a
+    # greeting and a button on the right. The Keycloak window that opens next
+    # uses the same logo, colors and greeting.
     signIn:
-      title: Platform Starter Kit
+      illustration: sign-in-illustration.svg
+      title: ¡Hola de nuevo!
+      message: Entra en el portal de la plataforma con tu cuenta corporativa.
+      button: Acceder
+      # Labels of the Keycloak window.
+      username: Usuario
+      password: Contraseña
+      footnote: 'Demo: las personas de ejemplo están en examples/scenarios/example/demo/users-and-teams.md.'
     # Header of the home page: a small title above the greeting of the person
     # signed in, and a line under it.
     home:

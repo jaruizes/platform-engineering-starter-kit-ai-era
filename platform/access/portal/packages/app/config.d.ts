@@ -21,6 +21,36 @@ export interface Config {
        * @visibility frontend
        */
       favicon?: string;
+      /**
+       * Logos for the dark theme, files of the branding folder.
+       * @visibility frontend
+       */
+      logoOnDark?: string;
+      /** @visibility frontend */
+      logoIconOnDark?: string;
+      /** The colors and the font of the light and dark themes. */
+      theme?: {
+        /** Buttons, links and the selected item. @visibility frontend */
+        primary?: string;
+        /** Text, titles and dark parts. @visibility frontend */
+        dark?: string;
+        /** CSS font-family list, brand font first. @visibility frontend */
+        fontFamily?: string;
+        /**
+         * Font files of the branding folder, served by the portal.
+         * @visibility frontend
+         */
+        fonts?: Array<{
+          /** @visibility frontend */
+          family: string;
+          /** @visibility frontend */
+          file: string;
+          /** @visibility frontend */
+          weight?: number;
+          /** @visibility frontend */
+          style?: string;
+        }>;
+      };
       /** The header of the home page. */
       home?: {
         /** Small text above the greeting. @visibility frontend */
@@ -30,8 +60,20 @@ export interface Config {
       };
       /** The page shown before signing in. */
       signIn?: {
-        /** @visibility frontend */
+        /** Greeting. @visibility frontend */
         title?: string;
+        /** Line under the greeting. @visibility frontend */
+        message?: string;
+        /** Text of the sign-in button. @visibility frontend */
+        button?: string;
+        /** Small text under the button. @visibility frontend */
+        footnote?: string;
+        /** Image of the left half, a file of the branding folder. @visibility frontend */
+        illustration?: string;
+        /** Username label of the Keycloak sign-in window. */
+        username?: string;
+        /** Password label of the Keycloak sign-in window. */
+        password?: string;
       };
     };
   };

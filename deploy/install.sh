@@ -209,9 +209,20 @@ step "Deploying identity (Keycloak $KEYCLOAK_VERSION, realm platform): people, t
 kubectl -n platform-system create configmap keycloak-realm \
   --from-file=platform-realm.json="$ROOT/platform/access/identity/realm/platform-realm.json" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+# Its sign-in window in the look of the portal branding (logo, colors, texts).
+[[ -f "$BRANDING_DIR/branding.yaml" ]] || { echo "No branding.yaml in BRANDING_DIR=$BRANDING_DIR" >&2; exit 1; }
+THEME_DIR="$(mktemp -d)"
+"$ROOT/platform/access/identity/theme/build.sh" "$BRANDING_DIR" "$THEME_DIR"
+kubectl -n platform-system create configmap keycloak-theme \
+  --from-file="$THEME_DIR/theme.properties" --from-file="$THEME_DIR/messages_en.properties" \
+  --from-file="$THEME_DIR/messages_es.properties" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+kubectl -n platform-system create configmap keycloak-theme-resources --from-file="$THEME_DIR/resources" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+rm -rf "$THEME_DIR"
 sed "s|\${KEYCLOAK_VERSION}|$KEYCLOAK_VERSION|" "$ROOT/platform/access/identity/deploy/keycloak.yaml" | publish \
   | kubectl apply -f -
-# A new realm file is imported on the next start.
+# A new realm file and a new theme are read on the next start.
 kubectl -n platform-system rollout restart deployment/keycloak >/dev/null
 kubectl -n platform-system rollout status deployment/keycloak --timeout=300s || diagnose keycloak
 

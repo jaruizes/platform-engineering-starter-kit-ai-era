@@ -2,6 +2,13 @@
   "realm": "platform",
   "displayName": "Internal Developer Platform",
   "enabled": true,
+  "loginTheme": "brand",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "es",
+    "en"
+  ],
+  "defaultLocale": "es",
   "sslRequired": "external",
   "registrationAllowed": false,
   "resetPasswordAllowed": false,
