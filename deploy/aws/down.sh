@@ -38,7 +38,33 @@ export TF_VAR_allowed_cidrs='["127.0.0.1/32"]'
 export TF_VAR_ca_cert_pem="$(cat "$STATE/ca.pem")"
 export TF_VAR_ca_key_pem="$(cat "$STATE/ca.key")"
 "$TOFU" -chdir="$AWS_DIR" init -input=false >/dev/null
-"$TOFU" -chdir="$AWS_DIR" destroy -input=false -auto-approve
+vpc_id="$("$TOFU" -chdir="$AWS_DIR" state show -no-color 'module.vpc.aws_vpc.this[0]' 2>/dev/null \
+  | awk -F'"' '/^ *id *=/ {print $2; exit}' || true)"
+
+# Network interfaces that outlive their owner (the VPC CNI of the nodes, the
+# load balancer) keep the subnets and security groups from being deleted.
+# Once nothing uses them they are "available": delete them and try again.
+delete_leftover_interfaces() {
+  [[ -n "$vpc_id" ]] || return 0
+  local enis
+  enis="$(aws ec2 describe-network-interfaces \
+    --filters "Name=vpc-id,Values=$vpc_id" "Name=status,Values=available" \
+    --query 'NetworkInterfaces[].NetworkInterfaceId' --output text 2>/dev/null || true)"
+  for eni in $enis; do
+    echo "Deleting the leftover network interface $eni"
+    aws ec2 delete-network-interface --network-interface-id "$eni" || true
+  done
+}
+
+for attempt in 1 2 3; do
+  if "$TOFU" -chdir="$AWS_DIR" destroy -input=false -auto-approve; then
+    break
+  fi
+  [[ "$attempt" == 3 ]] && { echo "OpenTofu could not delete everything. Run make aws-down again." >&2; exit 1; }
+  step "Something still depends on the network: deleting leftover network interfaces and trying again"
+  delete_leftover_interfaces
+  sleep 30
+done
 
 kubectl config delete-context platform-starter-kit-aws >/dev/null 2>&1 || true
 if command -v claude >/dev/null 2>&1; then

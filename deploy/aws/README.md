@@ -68,7 +68,7 @@ For a complete human/agent workflow, see the [quality-gated Spring scenario](../
 make aws-down                     # about 15 minutes
 ```
 
-It deletes the volumes the cluster created (Git server, databases of the capabilities) and then everything OpenTofu created, images included. The CA and the tokens stay in `deploy/aws/.state` for the next demo; delete that folder to start from scratch.
+It deletes the volumes the cluster created (Git server, databases of the capabilities) and then everything OpenTofu created, images included. If a subnet or security group cannot be deleted because of a network interface left behind (by the nodes' VPC CNI or the load balancer), it deletes the unused interfaces of the VPC and tries again. The CA and the tokens stay in `deploy/aws/.state` for the next demo; delete that folder to start from scratch.
 
 ## Cost
 
