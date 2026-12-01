@@ -28,6 +28,8 @@ export type Activity = {
   subject: string;
   message: string;
   actor: string;
+  requester_type?: string;
+  on_behalf_of?: string;
   warning: boolean;
 };
 

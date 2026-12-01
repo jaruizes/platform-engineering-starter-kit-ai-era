@@ -21,17 +21,12 @@ export interface Config {
        * @visibility frontend
        */
       favicon?: string;
-      /** The welcome card of the home page. */
+      /** The header of the home page. */
       home?: {
-        /** @visibility frontend */
+        /** Small text above the greeting. @visibility frontend */
         title?: string;
-        /** @visibility frontend */
+        /** Line under the greeting. @visibility frontend */
         subtitle?: string;
-        /**
-         * Markdown.
-         * @visibility frontend
-         */
-        content?: string;
       };
       /** The page shown before signing in. */
       signIn?: {
