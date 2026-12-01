@@ -6,7 +6,8 @@ app:
   baseUrl: http://localhost:7007
   packages: all
   extensions:
-    - page:catalog:
+    # After signing in people land on the home page; the catalog is at /catalog.
+    - page:home:
         config:
           path: /
 
