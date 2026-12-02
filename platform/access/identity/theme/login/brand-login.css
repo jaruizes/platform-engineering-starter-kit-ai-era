@@ -27,10 +27,21 @@ html.login-pf,
 }
 
 @media (min-width: 960px) {
+  /* The illustration and the form together in the middle, on both sides of
+     the circle's edge, whatever the screen width. */
   .login-pf body {
-    background: #F4F4F5 var(--brand-illustration) no-repeat;
-    background-size: min(44vw, 680px) auto;
-    background-position: 6vw center;
+    background: #F4F4F5;
+  }
+
+  /* The illustration, ending just past the circle's edge. */
+  .login-pf body::after {
+    content: "";
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    right: calc(50% + 40px);
+    width: min(34vw, 540px);
+    background: var(--brand-illustration) no-repeat center / contain;
   }
 
   /* The white side, cut by a big circle. */
@@ -39,16 +50,16 @@ html.login-pf,
     position: fixed;
     top: -30%;
     bottom: -30%;
-    left: 47%;
+    left: calc(50% - 60px);
     width: 160%;
     border-radius: 50%;
     background: #FFFFFF;
   }
 
   .login-pf-page {
-    margin-left: 55%;
-    max-width: 560px;
-    padding: 48px 64px;
+    margin-left: calc(50% + 40px);
+    max-width: 520px;
+    padding: 48px 32px;
   }
 }
 

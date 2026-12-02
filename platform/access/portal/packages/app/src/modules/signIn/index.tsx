@@ -5,7 +5,11 @@ import { createFrontendModule, useApi } from '@backstage/frontend-plugin-api';
 import { SignInPageBlueprint } from '@backstage/plugin-app-react';
 import { platformIdentityApiRef } from '@internal/backstage-plugin-platform';
 import { Button, Typography, makeStyles } from '@material-ui/core';
-import { useBrandingImage, useBrandingText, usePortalTitle } from '../../branding';
+import {
+  useBrandingImage,
+  useBrandingText,
+  usePortalTitle,
+} from '../../branding';
 
 // People sign in with the platform identity provider (Keycloak, realm
 // "platform"), which can broker your corporate one (Entra ID, Okta...). The
@@ -16,50 +20,62 @@ import { useBrandingImage, useBrandingText, usePortalTitle } from '../../brandin
 // app.branding.signIn (see branding/branding.yaml).
 
 const useStyles = makeStyles(theme => ({
+  // A light background cut by a big white circle, as in the corporate
+  // sign-in pages; the illustration and the form sit together in the
+  // middle, on both sides of the circle's edge, whatever the screen width.
   page: {
-    display: 'flex',
-    minHeight: '100vh',
-    backgroundColor: '#FFFFFF',
-    color: theme.palette.type === 'dark' ? theme.palette.background.default : theme.palette.text.primary,
-  },
-  // The illustration side: a light background cut by a big white circle,
-  // as in the corporate sign-in pages.
-  art: {
-    flex: '1 1 55%',
     position: 'relative',
     overflow: 'hidden',
-    backgroundColor: '#F4F4F5',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    [theme.breakpoints.down('sm')]: { display: 'none' },
-    '&::after': {
+    minHeight: '100vh',
+    backgroundColor: '#F4F4F5',
+    color:
+      theme.palette.type === 'dark'
+        ? theme.palette.background.default
+        : theme.palette.text.primary,
+    '&::before': {
       content: '""',
       position: 'absolute',
       top: '-30%',
       bottom: '-30%',
-      left: '62%',
+      left: 'calc(50% - 60px)',
       width: '160%',
       borderRadius: '50%',
       backgroundColor: '#FFFFFF',
     },
+    [theme.breakpoints.down('sm')]: {
+      backgroundColor: '#FFFFFF',
+      '&::before': { display: 'none' },
+    },
   },
-  illustration: {
+  content: {
     position: 'relative',
     zIndex: 1,
-    width: '78%',
-    maxWidth: 720,
+    display: 'flex',
+    alignItems: 'center',
+    gap: theme.spacing(10),
+    width: '100%',
+    maxWidth: 1200,
+    padding: theme.spacing(6, 4),
+  },
+  art: {
+    flex: '1 1 0',
+    display: 'flex',
+    justifyContent: 'center',
+    [theme.breakpoints.down('sm')]: { display: 'none' },
+  },
+  illustration: {
+    width: '100%',
+    maxWidth: 560,
     height: 'auto',
-    marginRight: '12%',
   },
   form: {
-    flex: '1 1 45%',
+    flex: '0 0 460px',
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'center',
-    padding: theme.spacing(6, 8),
-    maxWidth: 640,
-    [theme.breakpoints.down('sm')]: { padding: theme.spacing(4), maxWidth: 'none' },
+    [theme.breakpoints.down('sm')]: { flex: '1 1 auto' },
   },
   logo: {
     height: 40,
@@ -107,19 +123,27 @@ export const BrandedSignInPage = ({ onSignInSuccess }: SignInPageProps) => {
   const logo = useBrandingImage('logo');
   const illustration = useBrandingImage('signIn.illustration');
   const title = useBrandingText('signIn.title', 'Welcome back!');
-  const message = useBrandingText('signIn.message', `Sign in to ${portal} with your platform account.`);
+  const message = useBrandingText(
+    'signIn.message',
+    `Sign in to ${portal} with your platform account.`,
+  );
   const button = useBrandingText('signIn.button', 'Sign in');
   const footnote = useBrandingText('signIn.footnote', '');
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string>();
 
   const complete = async (instantPopup: boolean, optional: boolean) => {
-    const identity = await authApi.getBackstageIdentity({ instantPopup, optional });
+    const identity = await authApi.getBackstageIdentity({
+      instantPopup,
+      optional,
+    });
     if (!identity) {
       return false;
     }
     const profile = await authApi.getProfile();
-    onSignInSuccess(UserIdentity.create({ identity: identity.identity, authApi, profile }));
+    onSignInSuccess(
+      UserIdentity.create({ identity: identity.identity, authApi, profile }),
+    );
     return true;
   };
 
@@ -141,26 +165,38 @@ export const BrandedSignInPage = ({ onSignInSuccess }: SignInPageProps) => {
 
   return (
     <main className={classes.page}>
-      <div className={classes.art}>
-        {illustration && <img className={classes.illustration} src={illustration} alt="" />}
-      </div>
-      <div className={classes.form}>
-        {logo ? (
-          <img className={classes.logo} src={logo} alt={portal} />
-        ) : (
-          <Typography variant="h5" className={classes.name}>
-            {portal}
+      <div className={classes.content}>
+        <div className={classes.art}>
+          {illustration && (
+            <img className={classes.illustration} src={illustration} alt="" />
+          )}
+        </div>
+        <div className={classes.form}>
+          {logo ? (
+            <img className={classes.logo} src={logo} alt={portal} />
+          ) : (
+            <Typography variant="h5" className={classes.name}>
+              {portal}
+            </Typography>
+          )}
+          <Typography component="h1" className={classes.title}>
+            {title}
           </Typography>
-        )}
-        <Typography component="h1" className={classes.title}>
-          {title}
-        </Typography>
-        <Typography className={classes.message}>{message}</Typography>
-        <Button variant="contained" color="primary" disableElevation className={classes.button} onClick={signIn}>
-          {button}
-        </Button>
-        {error && <Typography className={classes.error}>{error}</Typography>}
-        {footnote && <Typography className={classes.footnote}>{footnote}</Typography>}
+          <Typography className={classes.message}>{message}</Typography>
+          <Button
+            variant="contained"
+            color="primary"
+            disableElevation
+            className={classes.button}
+            onClick={signIn}
+          >
+            {button}
+          </Button>
+          {error && <Typography className={classes.error}>{error}</Typography>}
+          {footnote && (
+            <Typography className={classes.footnote}>{footnote}</Typography>
+          )}
+        </div>
       </div>
     </main>
   );
