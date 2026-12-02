@@ -22,6 +22,7 @@ import EuroIcon from '@material-ui/icons/Euro';
 import ExtensionIcon from '@material-ui/icons/Extension';
 import GavelIcon from '@material-ui/icons/Gavel';
 import PersonIcon from '@material-ui/icons/Person';
+import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import PolicyIcon from '@material-ui/icons/Policy';
 import StorageIcon from '@material-ui/icons/Storage';
 import WebIcon from '@material-ui/icons/Web';
@@ -169,14 +170,32 @@ const greeting = () => {
   return 'Good evening';
 };
 
+/** What the person has right now: their teams' environments and decisions. */
+const summary = (overview: Overview) => {
+  const mine = overview.environments.filter(e =>
+    overview.identity.teams.includes(e.team),
+  );
+  const cost = mine.reduce((sum, e) => sum + e.estimated_daily_cost_eur, 0);
+  const waiting = overview.approvals.filter(
+    a => a.status === 'pending' && a.can_decide,
+  ).length;
+  const envs =
+    mine.length === 0
+      ? 'Your teams have no environments running'
+      : `Your teams have ${mine.length} active environment${mine.length === 1 ? '' : 's'} (€${cost.toFixed(2)} per day)`;
+  return waiting === 0
+    ? `${envs}.`
+    : `${envs} and ${waiting} request${waiting === 1 ? '' : 's'} waiting for your decision.`;
+};
+
 const Hero = ({
-  title,
-  subtitle,
+  texts,
   overview,
+  failed,
 }: {
-  title: string;
-  subtitle: string;
+  texts: HomeTexts;
   overview?: Overview;
+  failed: boolean;
 }) => {
   const classes = useStyles();
   const identity = useApi(platformIdentityApiRef);
@@ -191,7 +210,7 @@ const Hero = ({
       <Box className={classes.heroGlow} />
       <Box position="relative">
         <Typography variant="overline" style={{ opacity: 0.8 }}>
-          {title}
+          {texts.title}
         </Typography>
         <Typography variant="h3" style={{ fontWeight: 700 }}>
           {name ? `${greeting()}, ${name.split(' ')[0]}` : greeting()}
@@ -200,7 +219,7 @@ const Hero = ({
           variant="subtitle1"
           style={{ opacity: 0.85, maxWidth: 720 }}
         >
-          {subtitle}
+          {texts.subtitle ?? (overview ? summary(overview) : '\u00a0')}
         </Typography>
         <Box mt={1}>
           {me?.teams.map(t => (
@@ -225,21 +244,15 @@ const Hero = ({
           <span className={classes.status}>
             <CheckCircleIcon
               fontSize="small"
-              style={{ color: overview ? '#4caf50' : '#9e9e9e' }}
+              style={{
+                color: overview ? '#4caf50' : failed ? '#ffb020' : '#9e9e9e',
+              }}
             />
-            Platform API {overview ? 'connected' : 'connecting…'}
-          </span>
-          <span className={classes.status}>
-            <CheckCircleIcon
-              fontSize="small"
-              style={{ color: me?.person ? '#4caf50' : '#9e9e9e' }}
-            />
-            Signed in with the platform identity
-            {me?.person ? ` as ${me.person}` : ''}
-          </span>
-          <span className={classes.status}>
-            <PolicyIcon fontSize="small" />
-            Same Golden Paths and guardrails for people and agents
+            {overview
+              ? texts.status
+              : failed
+              ? 'The platform is not answering'
+              : 'Connecting…'}
           </span>
         </Box>
       </Box>
@@ -272,58 +285,119 @@ const Kpi = ({
   );
 };
 
-const actions = [
-  {
-    icon: <CloudIcon />,
-    title: 'Ephemeral environment',
-    text: 'Sized, with a budget and an expiry date, ready in seconds.',
-    to: '/create/templates/default/ephemeral-environment',
-  },
-  {
-    icon: <CodeIcon />,
-    title: 'Spring service',
-    text: 'A backend that follows the engineering standards from the first commit.',
-    to: '/create/templates/default/spring-service',
-  },
-  {
-    icon: <WebIcon />,
-    title: 'Angular app',
-    text: 'A frontend that calls a Spring backend, deployed to an environment.',
-    to: '/create/templates/default/angular-app',
-  },
-  {
-    icon: <ExtensionIcon />,
-    title: 'API as MCP',
-    text: 'Make a business API usable by any agent, with identity.',
-    to: '/create/templates/default/api-mcp-adapter',
-  },
-  {
-    icon: <StorageIcon />,
-    title: 'PostgreSQL database',
-    text: 'A database in one of your environments, with its cost per day.',
-    to: '/create/templates/default/request-postgres-database',
-  },
-  {
-    icon: <GavelIcon />,
-    title: 'New capability',
-    text: 'Platform team: describe it, an agent builds it, a person validates it.',
-    to: '/create/templates/default/new-platform-capability',
-  },
-];
+/** A shortcut of the home page to a Self Service template. */
+export type HomeAction = {
+  /** One of the icons of actionIcons, for example cloud or database. */
+  icon?: string;
+  title: string;
+  text: string;
+  /** Name of the template, in the default namespace. */
+  template: string;
+};
 
-const QuickActions = () => {
+const actionIcons: Record<string, ReactElement> = {
+  cloud: <CloudIcon />,
+  code: <CodeIcon />,
+  web: <WebIcon />,
+  extension: <ExtensionIcon />,
+  database: <StorageIcon />,
+  gavel: <GavelIcon />,
+  policy: <PolicyIcon />,
+};
+
+type SectionTexts = { title: string; subtitle: string };
+
+/**
+ * Every text of the home page. The portal passes the ones of
+ * app.branding.home (branding/branding.yaml); the rest are these defaults.
+ */
+export type HomeTexts = {
+  /** Small text above the greeting: the name of the portal. */
+  title: string;
+  /** Line under the greeting. Without it, a summary of the person's teams. */
+  subtitle?: string;
+  /** Status line when the platform answers. */
+  status: string;
+  sections: {
+    quickActions: SectionTexts;
+    decisions: SectionTexts & { empty: string };
+    activity: SectionTexts & { empty: string };
+    connectAgent: SectionTexts;
+    environments: SectionTexts & { empty: string };
+    costs: SectionTexts;
+  };
+  quickActions: HomeAction[];
+};
+
+export const defaultHomeTexts: HomeTexts = {
+  title: 'Developer Platform',
+  status: 'All systems operational',
+  sections: {
+    quickActions: { title: 'Quick actions', subtitle: 'What your teams request most.' },
+    decisions: {
+      title: 'Waiting for your decision',
+      subtitle: 'Requests of your teams that need an approver.',
+      empty: 'Nothing waiting for your decision.',
+    },
+    activity: {
+      title: 'Live activity',
+      subtitle: 'Latest requests to the platform, by people and agents.',
+      empty: 'No activity yet.',
+    },
+    connectAgent: {
+      title: 'Connect your agent',
+      subtitle: 'Use the platform from Claude Code, Gemini CLI or Codex with your own account.',
+    },
+    environments: {
+      title: 'Your environments',
+      subtitle: 'With their budget and expiry date.',
+      empty: 'No environments running.',
+    },
+    costs: { title: 'Cost per team', subtitle: 'Estimated, EUR per day.' },
+  },
+  quickActions: [
+    { icon: 'cloud', title: 'Ephemeral environment', text: 'Sized, with a budget and an expiry date, ready in seconds.', template: 'ephemeral-environment' },
+    { icon: 'code', title: 'Spring service', text: 'A backend that follows the engineering standards from the first commit.', template: 'spring-service' },
+    { icon: 'web', title: 'Angular app', text: 'A frontend that calls a Spring backend, deployed to an environment.', template: 'angular-app' },
+    { icon: 'extension', title: 'API as MCP', text: 'Make a business API usable from any AI assistant.', template: 'api-mcp-adapter' },
+    { icon: 'database', title: 'PostgreSQL database', text: 'A database in one of your environments, with its cost per day.', template: 'request-postgres-database' },
+    { icon: 'gavel', title: 'New capability', text: 'Platform team: describe it, an agent builds it, a person validates it.', template: 'new-platform-capability' },
+  ],
+};
+
+/** The texts of the branding over the defaults, section by section. */
+export const mergeHomeTexts = (texts: DeepPartial<HomeTexts> = {}): HomeTexts => {
+  const sections = { ...defaultHomeTexts.sections } as any;
+  for (const [key, value] of Object.entries(texts.sections ?? {})) {
+    sections[key] = { ...sections[key], ...value };
+  }
+  return {
+    ...defaultHomeTexts,
+    ...(texts as Partial<HomeTexts>),
+    sections,
+    quickActions: (texts.quickActions as HomeAction[] | undefined)?.length
+      ? (texts.quickActions as HomeAction[])
+      : defaultHomeTexts.quickActions,
+  };
+};
+
+type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
+const QuickActions = ({ actions }: { actions: HomeAction[] }) => {
   const classes = useStyles();
   return (
     <Grid container spacing={2}>
       {actions.map(a => (
-        <Grid item xs={12} sm={6} md={4} lg={2} key={a.to}>
+        <Grid item xs={12} sm={6} md={4} lg={2} key={a.template}>
           <Link
-            to={a.to}
+            to={`/create/templates/default/${a.template}`}
             underline="none"
             style={{ display: 'block', height: '100%' }}
           >
             <Paper variant="outlined" className={classes.action}>
-              <Box className={classes.actionIcon}>{a.icon}</Box>
+              <Box className={classes.actionIcon}>
+                {actionIcons[a.icon ?? ''] ?? <AddCircleOutlineIcon />}
+              </Box>
               <Typography
                 variant="subtitle1"
                 color="textPrimary"
@@ -349,14 +423,10 @@ const who = (a: Activity) => {
   return { agent, name };
 };
 
-const ActivityFeed = ({ activity }: { activity: Activity[] }) => {
+const ActivityFeed = ({ activity, empty }: { activity: Activity[]; empty: string }) => {
   const classes = useStyles();
   if (activity.length === 0) {
-    return (
-      <Typography color="textSecondary">
-        Nothing yet. Ask an agent for an environment.
-      </Typography>
-    );
+    return <Typography color="textSecondary">{empty}</Typography>;
   }
   return (
     <>
@@ -418,7 +488,7 @@ const usePublicUrls = () => {
   };
 };
 
-const ConnectAgent = () => {
+const ConnectAgent = ({ texts }: { texts: SectionTexts }) => {
   const classes = useStyles();
   const [tab, setTab] = useState(0);
   const urls = usePublicUrls();
@@ -463,8 +533,8 @@ const ConnectAgent = () => {
   const s = snippets[tab];
   return (
     <Section
-      title="Connect your agent"
-      subtitle="The platform MCP server: the same Golden Paths, with your identity."
+      title={texts.title}
+      subtitle={texts.subtitle}
     >
       <Tabs
         value={tab}
@@ -490,12 +560,18 @@ const ConnectAgent = () => {
   );
 };
 
-const Environments = ({ environments }: { environments: Environment[] }) => {
+const Environments = ({
+  environments,
+  empty,
+}: {
+  environments: Environment[];
+  empty: string;
+}) => {
   const classes = useStyles();
   if (environments.length === 0) {
     return (
       <Typography color="textSecondary">
-        No environments yet.{' '}
+        {empty}{' '}
         <Link to="/create/templates/default/ephemeral-environment">
           Create one
         </Link>
@@ -575,12 +651,12 @@ const CostPerTeam = ({ costs }: { costs: Record<string, number> }) => {
  * your teams right now (people and agents), and where to start.
  */
 export const PlatformHome = ({
-  title,
-  subtitle,
+  texts: brandingTexts,
 }: {
-  title: string;
-  subtitle: string;
+  texts?: DeepPartial<HomeTexts>;
 }) => {
+  const texts = mergeHomeTexts(brandingTexts);
+  const t = texts.sections;
   const { overview, decide, decideError } = useOverview();
   const data = overview.value;
   const m = data?.metrics;
@@ -588,7 +664,7 @@ export const PlatformHome = ({
 
   return (
     <Box p={3}>
-      <Hero title={title} subtitle={subtitle} overview={data} />
+      <Hero texts={texts} overview={data} failed={!!overview.error} />
 
       {!data && overview.loading && <Progress />}
       {!data && overview.error && (
@@ -644,12 +720,12 @@ export const PlatformHome = ({
       )}
 
       <Box mt={4} mb={1}>
-        <Typography variant="h6">Start here</Typography>
+        <Typography variant="h6">{t.quickActions.title}</Typography>
         <Typography variant="body2" color="textSecondary">
-          Golden Paths: the same ones your agents use through MCP.
+          {t.quickActions.subtitle}
         </Typography>
       </Box>
-      <QuickActions />
+      <QuickActions actions={texts.quickActions} />
 
       <Box mt={3}>
         <Grid container spacing={3}>
@@ -657,8 +733,8 @@ export const PlatformHome = ({
             <Grid container spacing={3}>
               <Grid item xs={12}>
                 <Section
-                  title="Waiting for your decision"
-                  subtitle="What agents asked for and the guardrails did not let them do alone."
+                  title={t.decisions.title}
+                  subtitle={t.decisions.subtitle}
                 >
                   {decideError && (
                     <Typography color="error" gutterBottom>
@@ -667,7 +743,7 @@ export const PlatformHome = ({
                   )}
                   {data && pending.length === 0 && (
                     <Typography color="textSecondary">
-                      Nothing waiting. Agents are staying inside the guardrails.
+                      {t.decisions.empty}
                     </Typography>
                   )}
                   {pending.slice(0, 3).map(a => (
@@ -686,15 +762,20 @@ export const PlatformHome = ({
               </Grid>
               <Grid item xs={12}>
                 <Section
-                  title="Live activity"
+                  title={t.activity.title}
                   subtitle={
                     <>
-                      People and agents, each with their own identity.{' '}
+                      {t.activity.subtitle}{' '}
                       <Link to="/ai-platform">See everything</Link>
                     </>
                   }
                 >
-                  {data && <ActivityFeed activity={data.activity} />}
+                  {data && (
+                    <ActivityFeed
+                      activity={data.activity}
+                      empty={t.activity.empty}
+                    />
+                  )}
                 </Section>
               </Grid>
             </Grid>
@@ -702,21 +783,26 @@ export const PlatformHome = ({
           <Grid item xs={12} lg={4}>
             <Grid container spacing={3}>
               <Grid item xs={12}>
-                <ConnectAgent />
+                <ConnectAgent texts={t.connectAgent} />
               </Grid>
               <Grid item xs={12}>
                 <Section
-                  title="Your environments"
-                  subtitle="With their budget and expiry date."
+                  title={t.environments.title}
+                  subtitle={t.environments.subtitle}
                 >
-                  {data && <Environments environments={data.environments} />}
+                  {data && (
+                    <Environments
+                      environments={data.environments}
+                      empty={t.environments.empty}
+                    />
+                  )}
                 </Section>
               </Grid>
               {m && (
                 <Grid item xs={12}>
                   <Section
-                    title="Cost per team"
-                    subtitle="Estimated, EUR per day."
+                    title={t.costs.title}
+                    subtitle={t.costs.subtitle}
                   >
                     <CostPerTeam costs={m.cost_by_team} />
                   </Section>

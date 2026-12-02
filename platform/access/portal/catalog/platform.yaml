@@ -4,7 +4,7 @@ kind: System
 metadata:
   name: internal-developer-platform
   title: Internal Developer Platform
-  description: Golden Paths for developers and AI agents, inside the same guardrails.
+  description: "Paradigma's internal developer platform: environments, services and data on demand."
 spec:
   owner: platform-team
 ---

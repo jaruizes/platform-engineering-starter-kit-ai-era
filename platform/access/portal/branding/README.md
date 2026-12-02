@@ -4,7 +4,7 @@ Everything that makes the portal look like one organization lives in this folder
 
 | File | What it is |
 |---|---|
-| `branding.yaml` | Title of the portal, organization name, colors and font (`theme`), texts of the sign-in page and of the home page header, and which images to use |
+| `branding.yaml` | Title of the portal, organization name, colors and font (`theme`), texts of the sign-in page, of the Self Service header and of the home page (title, status, sections and quick actions), and which images to use. Every text has an English default in the code, so a client only writes what it wants to change |
 | `logo.svg` | Logo of the sidebar when it is open and of the sign-in pages: wide, about 4:1, readable on a light background |
 | `logo-icon.svg` | Sidebar logo when the sidebar is closed: square |
 | `logo-white.svg`, `logo-icon-white.svg` | The same logos for the dark theme (`logoOnDark`, `logoIconOnDark`) |
@@ -37,4 +37,4 @@ The portal image is built with this folder as its last layer, so changing only t
 - The [Dockerfile](../Dockerfile) copies the folder to `branding/` in the image, its images are served under `/branding/`, and the portal starts with `--config branding/branding.yaml` merged over `app-config.yaml`.
 - The keys under `app.branding` are declared in [`packages/app/config.d.ts`](../packages/app/config.d.ts), so the browser can read them.
 - The light and dark themes are in [`packages/app/src/modules/theme`](../packages/app/src/modules/theme): every color is derived from `theme.primary` and `theme.dark`, for Material UI and for the Backstage UI pages.
-- The tab title, the description and the favicon are set in [`index.html`](../packages/app/public/index.html) when the page is served; the logos, the sign-in page and the home page header read the configuration in the browser.
+- The tab title, the description and the favicon are set in [`index.html`](../packages/app/public/index.html) when the page is served; the logos, the sign-in page and the home page texts read the configuration in the browser.

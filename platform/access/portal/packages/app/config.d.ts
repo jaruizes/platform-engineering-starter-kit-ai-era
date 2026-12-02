@@ -51,12 +51,17 @@ export interface Config {
           style?: string;
         }>;
       };
-      /** The header of the home page. */
+      /**
+       * The texts of the home page: title, subtitle, status, the title and
+       * line of each section and the quick actions. See branding.yaml.
+       * @deepVisibility frontend
+       */
       home?: {
-        /** Small text above the greeting. @visibility frontend */
         title?: string;
-        /** Line under the greeting. @visibility frontend */
         subtitle?: string;
+        status?: string;
+        sections?: Record<string, { title?: string; subtitle?: string; empty?: string }>;
+        quickActions?: Array<{ icon?: string; title: string; text: string; template: string }>;
       };
       /** The header of the Self Service page. */
       selfService?: {

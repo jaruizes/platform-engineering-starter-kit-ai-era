@@ -1,11 +1,10 @@
-import { createFrontendModule } from '@backstage/frontend-plugin-api';
+import { configApiRef, createFrontendModule, useApi } from '@backstage/frontend-plugin-api';
 import { HomePageLayoutBlueprint } from '@backstage/plugin-home-react/alpha';
-import { useBrandingText, usePortalTitle } from '../../branding';
+import { usePortalTitle } from '../../branding';
 
-// The title and subtitle of the home page come from app.branding.home (see
-// branding/branding.yaml); these are used when it has none.
-const defaultSubtitle =
-  'The same Golden Paths for developers and AI agents, inside the same guardrails.';
+// Every text of the home page and its quick actions come from
+// app.branding.home (see branding/branding.yaml); what is not there takes
+// the defaults of PlatformHome.
 
 /**
  * The home page is the platform's own: who you are, what the platform is
@@ -20,9 +19,10 @@ const platformHomeLayout = HomePageLayoutBlueprint.make({
         '@internal/backstage-plugin-platform'
       );
       return function PlatformHomeLayout() {
-        const title = useBrandingText('home.title', usePortalTitle());
-        const subtitle = useBrandingText('home.subtitle', defaultSubtitle);
-        return <PlatformHome title={title} subtitle={subtitle} />;
+        const config = useApi(configApiRef);
+        const portal = usePortalTitle();
+        const texts = (config.getOptionalConfig('app.branding.home')?.get() ?? {}) as Record<string, any>;
+        return <PlatformHome texts={{ title: portal, ...texts }} />;
       };
     },
   },

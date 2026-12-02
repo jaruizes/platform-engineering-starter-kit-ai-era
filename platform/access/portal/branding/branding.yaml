@@ -8,7 +8,7 @@
 app:
   # Browser tab title, and name of the portal in the sign-in page and the
   # home page when they have no title of their own.
-  title: Platform Starter Kit
+  title: Paradigma Developer Platform
   branding:
     # Files of this folder. Remove a line to show the Backstage one.
     logo: logo.svg                   # sidebar open and sign-in: wide logo, about 4:1
@@ -45,12 +45,51 @@ app:
     selfService:
       title: Self Service
       subtitle: Everything you can request from the platform with your teams and role. What goes beyond your guardrails is sent to an approver.
-    # Header of the home page: a small title above the greeting of the person
-    # signed in, and a line under it.
+    # The home page. Every text is optional: what is left out keeps the
+    # default of the portal (in English).
     home:
-      title: Platform Starter Kit
-      subtitle: The same Golden Paths for developers and AI agents, inside the same guardrails.
+      # Small text above the greeting of the person signed in.
+      title: Paradigma Developer Platform
+      # Line under the greeting. Leave it out to show a summary of the
+      # person's teams: active environments, their cost and requests waiting
+      # for their decision.
+      # subtitle: Everything your teams need to build, test and run software.
+      # Status line, shown while the platform answers.
+      status: All systems operational
+      # Title and line of each section of the page.
+      sections:
+        quickActions:
+          title: Quick actions
+          subtitle: What your teams request most.
+        decisions:
+          title: Waiting for your decision
+          subtitle: Requests of your teams that need an approver.
+          empty: Nothing waiting for your decision.
+        activity:
+          title: Live activity
+          subtitle: Latest requests to the platform, by people and agents.
+          empty: No activity yet.
+        connectAgent:
+          title: Connect your agent
+          subtitle: Use the platform from Claude Code, Gemini CLI or Codex with your own account.
+        environments:
+          title: Your environments
+          subtitle: With their budget and expiry date.
+          empty: No environments running.
+        costs:
+          title: Cost per team
+          subtitle: Estimated, EUR per day.
+      # The cards of "Quick actions", in this order. Each one opens a Self
+      # Service template by its name. Icons: cloud, code, web, extension,
+      # database, gavel, policy.
+      quickActions:
+        - { icon: cloud, title: Ephemeral environment, text: 'Sized, with a budget and an expiry date, ready in seconds.', template: ephemeral-environment }
+        - { icon: code, title: Spring service, text: 'A backend that follows the engineering standards from the first commit.', template: spring-service }
+        - { icon: web, title: Angular app, text: 'A frontend that calls a Spring backend, deployed to an environment.', template: angular-app }
+        - { icon: extension, title: API as MCP, text: 'Make a business API usable from any AI assistant.', template: api-mcp-adapter }
+        - { icon: database, title: PostgreSQL database, text: 'A database in one of your environments, with its cost per day.', template: request-postgres-database }
+        - { icon: gavel, title: New capability, text: 'Platform team: describe it, an agent builds it, a person validates it.', template: new-platform-capability }
 
 # Shown in the catalog and the settings page.
 organization:
-  name: Platform Starter Kit
+  name: Paradigma

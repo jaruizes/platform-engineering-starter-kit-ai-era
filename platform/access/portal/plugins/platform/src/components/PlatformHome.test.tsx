@@ -94,10 +94,7 @@ describe('PlatformHome', () => {
           ],
         ]}
       >
-        <PlatformHome
-          title="Platform Starter Kit"
-          subtitle="Golden Paths for people and agents"
-        />
+        <PlatformHome texts={{ title: 'Platform Starter Kit' }} />
       </TestApiProvider>,
     );
 

@@ -5,7 +5,7 @@ metadata:
   title: Ephemeral environment
   description: >-
     An isolated environment to test a change, with a CPU and memory budget,
-    team access and automatic deletion. Same Golden Path that AI agents use.
+    team access and automatic deletion.
   tags: [golden-path, environment]
 spec:
   owner: platform-team
