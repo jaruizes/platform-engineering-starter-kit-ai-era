@@ -1,0 +1,153 @@
+# Capabilities the platform does not offer yet (mock cards). They show in
+# Self Service where the platform is going; choosing one only records the
+# request (debug:log), nothing is created. Replace each one with a real
+# capability (platform/capabilities/infrastructure/<name>) when it exists.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: message-broker
+  title: Message broker
+  description: >-
+    Coming soon. A managed message broker (Kafka) for your service: topics with retention, a schema registry, per-team access and quotas. Agents get the same request with smaller limits.
+  tags: [coming-soon, messaging, kafka]
+spec:
+  owner: platform-team
+  type: platform-capability
+  parameters:
+    - title: Message broker
+      required: [environment, topics]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        topics:
+          title: Topics
+          type: string
+          description: Comma-separated topic names, for example orders,payments.
+        retentionHours:
+          title: Retention (hours)
+          type: integer
+          default: 72
+          enum: [24, 72, 168]
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Message broker requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The message broker is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: object-storage
+  title: Object storage bucket
+  description: >-
+    Coming soon. A private S3-compatible bucket for files and exports: encryption, lifecycle rules, team access and a cost estimate per GB.
+  tags: [coming-soon, storage, s3]
+spec:
+  owner: platform-team
+  type: platform-capability
+  parameters:
+    - title: Object storage bucket
+      required: [environment, purpose]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        purpose:
+          title: Purpose
+          type: string
+          description: What the bucket is for.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Object storage bucket requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The object storage bucket is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: secrets-vault
+  title: Secrets vault
+  description: >-
+    Coming soon. A secrets path for your service with rotation and audit: the service reads them at runtime, nobody copies them into repositories or agents' prompts.
+  tags: [coming-soon, security, secrets]
+spec:
+  owner: platform-team
+  type: platform-capability
+  parameters:
+    - title: Secrets vault
+      required: [environment, service]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        service:
+          title: Service
+          type: string
+          description: Service that reads the secrets.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Secrets vault requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The secrets vault is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: search-index
+  title: Search index
+  description: >-
+    Coming soon. A managed search index (OpenSearch) for full-text search over your data, sized per environment with a daily cost.
+  tags: [coming-soon, search, opensearch]
+spec:
+  owner: platform-team
+  type: platform-capability
+  parameters:
+    - title: Search index
+      required: [environment, purpose]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        purpose:
+          title: Purpose
+          type: string
+          description: What will be searched.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Search index requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The search index is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.

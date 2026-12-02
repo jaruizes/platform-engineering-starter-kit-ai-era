@@ -66,4 +66,4 @@ Nothing in the portal or the MCP server is specific to a capability: both discov
 
 ## Proposing a new one
 
-In the portal, **Create → New platform capability**. The form has one page per section of the schema and checks the definition before submitting. It opens a pull request in the platform repository (locally, <http://localhost:3000/platform/platform-starter-kit>, seeded by `make up`) and the proposal appears in the catalog with lifecycle `proposed`. Then, on that branch, ask Claude Code: *"Build the capability in this pull request"*.
+In the portal, **Self Service → New platform capability**. The form has one page per section of the schema and checks the definition before submitting. It opens a pull request in the platform repository (locally, <http://localhost:3000/platform/platform-starter-kit>, seeded by `make up`) and the proposal appears in the catalog with lifecycle `proposed`. Then, on that branch, ask Claude Code: *"Build the capability in this pull request"*.

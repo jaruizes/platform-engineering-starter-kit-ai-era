@@ -34,13 +34,14 @@ export function shade(hex: string, amount: number): string {
   return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
 }
 
-// Page headers: white with dark text, like the pages of a corporate site,
-// or the dark color in the dark theme.
-const flatPage = (background: string, fontColor: string): PageTheme => ({
-  colors: [background, background],
+// Page themes: the dark brand color going to the primary one, with white
+// text, as in the home page header. The cards of Self Service and other
+// card headers use it; the page headers stay white (BackstageHeader below).
+const brandPage = (base: string, primary: string): PageTheme => ({
+  colors: [base, primary],
   shape: 'none',
-  backgroundImage: `linear-gradient(${background}, ${background})`,
-  fontColor,
+  backgroundImage: `linear-gradient(120deg, ${base} 0%, ${base} 45%, ${shade(primary, -0.15)} 130%)`,
+  fontColor: '#FFFFFF',
 });
 
 /** The colors of the light or the dark theme, derived from the brand. */
@@ -93,7 +94,8 @@ export function createBrandTheme(
   variant: 'light' | 'dark',
 ): UnifiedTheme {
   const { light, primary, dark, text, muted, page, paper, line, nav } = brandColors(brand, variant);
-  const header = light ? flatPage('#FFFFFF', dark) : flatPage(shade(dark, 0.06), '#FFFFFF');
+  const header = brandPage(light ? dark : shade(dark, 0.06), primary);
+  const headerText = light ? dark : '#FFFFFF';
   return createUnifiedTheme({
     fontFamily: brand.fontFamily,
     defaultPageTheme: 'home',
@@ -187,8 +189,8 @@ export function createBrandTheme(
       MuiOutlinedInput: { styleOverrides: { root: { borderRadius: 8 } } },
       BackstageHeader: {
         styleOverrides: {
-          header: { boxShadow: 'none', borderBottom: `1px solid ${line}` },
-          title: { fontWeight: 500, color: header.fontColor },
+          header: { boxShadow: 'none', borderBottom: `1px solid ${line}`, backgroundImage: 'none', backgroundColor: paper },
+          title: { fontWeight: 500, color: headerText },
           subtitle: { color: muted },
           type: { color: primary, fontWeight: 500 },
           breadcrumb: { color: muted },
@@ -197,7 +199,7 @@ export function createBrandTheme(
       BackstageHeaderLabel: {
         styleOverrides: {
           label: { color: muted },
-          value: { color: header.fontColor },
+          value: { color: headerText },
         },
       },
       BackstageSidebar: {

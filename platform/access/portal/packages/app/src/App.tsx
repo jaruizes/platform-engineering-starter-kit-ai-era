@@ -4,7 +4,8 @@ import { navModule } from './modules/nav';
 import { homeModule } from './modules/home';
 import { signInModule } from './modules/signIn';
 import { themeModule } from './modules/theme';
+import { selfServicePlugin } from './modules/selfService';
 
 export default createApp({
-  features: [catalogPlugin, navModule, homeModule, signInModule, themeModule],
+  features: [catalogPlugin, navModule, homeModule, signInModule, themeModule, selfServicePlugin],
 });

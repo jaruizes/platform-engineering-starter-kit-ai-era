@@ -10,6 +10,25 @@ app:
     - page:home:
         config:
           path: /
+    # The scaffolder is the portal's Self Service: everything a person can
+    # request, grouped by what it is. Its header: app.branding.selfService.
+    - page:scaffolder:
+        config:
+          title: Self Service
+    - sub-page:scaffolder/templates:
+        config:
+          groups:
+            - title: Environments
+              filter: { spec.type: environment }
+            - title: Applications and services
+              filter: { spec.type: { $in: [service, website] } }
+            - title: Data, messaging and infrastructure
+              filter:
+                $all:
+                  - { spec.type: platform-capability }
+                  - $not: { metadata.tags: { $contains: platform-team } }
+            - title: For the platform team
+              filter: { metadata.tags: { $contains: platform-team } }
 
 organization:
   name: Platform Starter Kit
@@ -160,8 +179,10 @@ catalog:
       target: ./catalog/services.yaml
     - type: file
       target: ./catalog/templates/environment/template.yaml
+    # Cards of capabilities the platform does not offer yet, so the Self
+    # Service page shows where it is going. They only record the request.
     - type: file
-      target: ./catalog/templates/service/template.yaml
+      target: ./catalog/templates/coming-soon/templates.yaml
     - type: file
       target: ./golden-paths/spring-service/template.yaml
     - type: file

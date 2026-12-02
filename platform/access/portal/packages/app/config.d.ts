@@ -58,6 +58,13 @@ export interface Config {
         /** Line under the greeting. @visibility frontend */
         subtitle?: string;
       };
+      /** The header of the Self Service page. */
+      selfService?: {
+        /** @visibility frontend */
+        title?: string;
+        /** @visibility frontend */
+        subtitle?: string;
+      };
       /** The page shown before signing in. */
       signIn?: {
         /** Greeting. @visibility frontend */

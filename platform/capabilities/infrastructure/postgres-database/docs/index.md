@@ -19,7 +19,7 @@ no backups locally.
 
 === "Portal"
 
-    In the developer portal, **Create → PostgreSQL database**. Choose the
+    In the developer portal, **Self Service → PostgreSQL database**. Choose the
     environment, a name, the size and the version.
 
 === "kubectl"

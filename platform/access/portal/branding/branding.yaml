@@ -40,6 +40,11 @@ app:
       username: Usuario
       password: Contraseña
       footnote: 'Demo: las personas de ejemplo están en examples/scenarios/example/demo/users-and-teams.md.'
+    # Header of the Self Service page (the list of templates): what people
+    # can request; the person's teams and roles are shown under it.
+    selfService:
+      title: Self Service
+      subtitle: Everything you can request from the platform with your teams and role. What goes beyond your guardrails is sent to an approver.
     # Header of the home page: a small title above the greeting of the person
     # signed in, and a line under it.
     home:

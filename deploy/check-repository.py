@@ -92,8 +92,7 @@ check(any(m.get('config', {}).get('claim.value') == 'person' for m in portal_cli
 sync = subprocess.run(['python3', str(ROOT / 'platform/access/identity/sync-organization.py'), '--check'],
                       capture_output=True, text=True)
 check(sync.returncode == 0, sync.stdout.strip() or sync.stderr.strip())
-templates = [ROOT / 'platform/access/portal/catalog/templates/environment/template.yaml',
-             ROOT / 'platform/access/portal/catalog/templates/service/template.yaml',
+templates = [*sorted((ROOT / 'platform/access/portal/catalog/templates').glob('*/template*.yaml')),
              *sorted((ROOT / 'platform/capabilities/golden-paths').glob('*/template.yaml'))]
 for template in templates:
     text = template.read_text()

@@ -14,7 +14,6 @@ import {
   makeStyles,
   type Theme,
 } from '@material-ui/core';
-import AddCircleOutlineIcon from '@material-ui/icons/AddCircleOutline';
 import AgentIcon from '@material-ui/icons/Memory';
 import CheckCircleIcon from '@material-ui/icons/CheckCircle';
 import CloudIcon from '@material-ui/icons/Cloud';
@@ -24,6 +23,7 @@ import ExtensionIcon from '@material-ui/icons/Extension';
 import GavelIcon from '@material-ui/icons/Gavel';
 import PersonIcon from '@material-ui/icons/Person';
 import PolicyIcon from '@material-ui/icons/Policy';
+import StorageIcon from '@material-ui/icons/Storage';
 import WebIcon from '@material-ui/icons/Web';
 import useAsync from 'react-use/esm/useAsync';
 import { platformIdentityApiRef } from '../identity';
@@ -298,10 +298,10 @@ const actions = [
     to: '/create/templates/default/api-mcp-adapter',
   },
   {
-    icon: <AddCircleOutlineIcon />,
-    title: 'Deploy a service',
-    text: 'Run an image in one of your environments, with safe defaults.',
-    to: '/create/templates/default/new-service',
+    icon: <StorageIcon />,
+    title: 'PostgreSQL database',
+    text: 'A database in one of your environments, with its cost per day.',
+    to: '/create/templates/default/request-postgres-database',
   },
   {
     icon: <GavelIcon />,
