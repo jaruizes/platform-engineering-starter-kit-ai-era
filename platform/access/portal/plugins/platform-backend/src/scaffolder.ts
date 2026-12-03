@@ -297,7 +297,10 @@ export function createAgentRunAction(api: PlatformApiClient, options = { pollMs:
       while (current.status !== 'succeeded' && current.status !== 'failed' && Date.now() < deadline) {
         await sleep(options.pollMs);
         try {
-          current = await api.agentTask(token, task.task);
+          // The person's token expires in a few minutes; the follow token lasts the task.
+          current = task.follow
+            ? await api.followAgentTask(task.task, task.follow)
+            : await api.agentTask(token, task.task);
         } catch (error) {
           ctx.logger.warn(`Could not read the task yet: ${(error as Error).message}`);
         }

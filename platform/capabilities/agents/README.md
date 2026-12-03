@@ -51,7 +51,10 @@ their agent (MCP) ────────────┘   checks who asks     
 5. **Follow.** `GET /v1/agent-tasks/<task>` (`get_agent_task`, `platformctl agent
    status`): running, succeeded or failed, with the pull request or review, a
    summary and the tokens and estimated cost of the task. The portal's form
-   waits for it and shows the link.
+   waits for it and shows the link. Starting a task also returns a `follow`
+   token that reads only that task for an hour
+   (`GET /v1/agent-tasks/<task>/follow`, header `X-Follow-Token`): the form
+   uses it because the person's access token expires in a few minutes.
 
 ## Guardrails
 

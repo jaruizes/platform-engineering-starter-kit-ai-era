@@ -24,6 +24,7 @@
     POST   /v1/agents/{name}/tasks                      {"parameters": {"repository": ..., ...}}
     GET    /v1/agent-tasks[?agent=]                     tasks of your teams' repositories
     GET    /v1/agent-tasks/{task}                       status and result: pull request or review
+    GET    /v1/agent-tasks/{task}/follow                the same with X-Follow-Token (from starting it), no token
 
 Every request carries a Keycloak access token (Authorization: Bearer). The
 platform API validates it, builds the identity (identity.py) and authorizes
@@ -79,10 +80,10 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
             raise golden_paths.InvalidRequest("The body must be a JSON object.")
         return data
 
-    def handle(operation, status: int = 200):
+    def handle(operation, status: int = 200, public: bool = False):
         async def endpoint(request: Request) -> JSONResponse:
             try:
-                identity = authenticator.identify(request.headers)
+                identity = None if public else authenticator.identify(request.headers)
             except Unauthenticated as missing:
                 return JSONResponse({"error": str(missing)}, status_code=401,
                                     headers={"WWW-Authenticate": 'Bearer realm="platform"'})
@@ -197,6 +198,10 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
     async def get_agent_task(request: Request, who) -> Any:
         return await call(platform.get_agent_task, who, request.path_params["task"])
 
+    async def follow_agent_task(request: Request, _) -> Any:
+        return await call(platform.follow_agent_task, request.path_params["task"],
+                          request.headers.get("x-follow-token", ""))
+
     async def healthz(_: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
@@ -225,6 +230,7 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
         Route("/v1/agents/{name}/tasks", handle(run_agent, 201), methods=["POST"]),
         Route("/v1/agent-tasks", handle(list_agent_tasks), methods=["GET"]),
         Route("/v1/agent-tasks/{task}", handle(get_agent_task), methods=["GET"]),
+        Route("/v1/agent-tasks/{task}/follow", handle(follow_agent_task, public=True), methods=["GET"]),
         Route("/healthz", healthz),
     ])
 

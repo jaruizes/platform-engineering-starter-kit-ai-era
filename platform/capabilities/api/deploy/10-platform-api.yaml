@@ -65,6 +65,14 @@ spec:
                 secretKeyRef:
                   name: gitea-admin
                   key: password
+            # Signs the tokens that follow one agent task (the portal's form
+            # waits for the pull request with it). deploy/install.sh creates it.
+            - name: AGENT_FOLLOW_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: platform-api-follow
+                  key: secret
+                  optional: true
             # The platform agents: the runner image (deploy/install.sh sets the
             # tag it builds) and how the cluster gets it.
             - name: AGENT_IMAGE

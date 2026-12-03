@@ -133,3 +133,20 @@ def test_identity_from_keycloak_claims():
     chained = identity_from_claims({**TOKENS["martas-agent"], "azp": "test-runner",
                                     "act": {"client_id": "coordinator", "act": {"client_id": "agent-platform"}}})
     assert chained.annotations()["platform.starterkit.dev/agent-chain"] == "coordinator > agent-platform"
+
+
+def test_a_task_is_followed_with_its_follow_token_after_the_access_token_expires(platform):
+    from platform_api import agents
+
+    api = client(platform)
+    started = api.post("/v1/agents/api-docs/tasks", headers=bearer("marta-portal"),
+                       json={"parameters": {"repository": "shipments-service"}}).json()
+    task, follow = started["task"], started["follow"]
+    followed = api.get(f"/v1/agent-tasks/{task}/follow", headers={"X-Follow-Token": follow})
+    assert followed.status_code == 200 and followed.json()["status"] == "running"
+    assert api.get(f"/v1/agent-tasks/{task}/follow").status_code == 403
+    other = api.post("/v1/agents/api-docs/tasks", headers=bearer("marta-portal"),
+                     json={"parameters": {"repository": "shipments-service"}}).json()["task"]
+    assert api.get(f"/v1/agent-tasks/{other}/follow", headers={"X-Follow-Token": follow}).status_code == 403
+    expired = agents.follow_token(task, now=0)
+    assert api.get(f"/v1/agent-tasks/{task}/follow", headers={"X-Follow-Token": expired}).status_code == 403

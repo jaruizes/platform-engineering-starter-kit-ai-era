@@ -64,6 +64,25 @@ describe('platform:agent:run', () => {
     expect(outputs.url).toMatch(/pulls\/1$/);
   });
 
+  it('follows the task with its follow token, not the person\'s token that expires', async () => {
+    const api = {
+      runAgent: jest.fn(async () => ({ status: 'accepted', task: 'api-docs-2', repository: 'x', follow: 'f-token' })),
+      agentTask: jest.fn(async () => {
+        throw new Error('Invalid token: Signature has expired');
+      }),
+      followAgentTask: jest.fn(async () => ({
+        status: 'succeeded',
+        task: 'api-docs-2',
+        result: { status: 'succeeded', output: 'pull-request', pullRequest: { number: 2, url: 'http://git/pulls/2' } },
+      })),
+    };
+    const { ctx, outputs } = context({ agent: 'api-docs', parameters: { repository: 'x' } });
+    await createAgentRunAction(api, { pollMs: 0, maxWaitMs: 1000 }).handler(ctx);
+    expect(api.followAgentTask).toHaveBeenCalledWith('api-docs-2', 'f-token');
+    expect(api.agentTask).not.toHaveBeenCalled();
+    expect(outputs.url).toBe('http://git/pulls/2');
+  });
+
   it('fails the task with the reason the agent gave', async () => {
     const api = {
       runAgent: jest.fn(async () => ({ status: 'accepted', task: 'api-docs-1', repository: 'x' })),

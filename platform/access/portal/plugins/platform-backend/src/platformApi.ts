@@ -41,6 +41,8 @@ export type AgentTask = {
   agent: string;
   repository: string;
   next_step?: string;
+  /** Reads only this task, for an hour, without an access token (from starting it). */
+  follow?: string;
   result?: {
     status: string;
     output?: 'pull-request' | 'review' | 'no-changes' | string;
@@ -146,6 +148,23 @@ export class PlatformApiClient {
 
   agentTask(token: string, task: string) {
     return this.call<AgentTask>('GET', `/v1/agent-tasks/${encodeURIComponent(task)}`, token);
+  }
+
+  /** A task read with the follow token it was started with: the person's token expires in minutes. */
+  async followAgentTask(task: string, follow: string): Promise<AgentTask> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/v1/agent-tasks/${encodeURIComponent(task)}/follow`, {
+        headers: { 'X-Follow-Token': follow },
+      });
+    } catch (error) {
+      throw new PlatformApiError(`The platform API is not reachable: ${(error as Error).message}`, 502);
+    }
+    const data = (await res.json().catch(() => ({}))) as any;
+    if (!res.ok) {
+      throw new PlatformApiError(data?.error ?? `The platform API answered ${res.status}`, res.status);
+    }
+    return data as AgentTask;
   }
 
   /** The AI Platform page: what the platform is doing, for the person's teams. */

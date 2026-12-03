@@ -525,6 +525,7 @@ class Platform:
         result = "a pull request" if agent.output == "pull-request" else "a review on the pull request"
         return {
             "status": "accepted", "task": task, "agent": name, "repository": repository, "team": team,
+            "follow": platform_agents.follow_token(task),
             "next_step": f"The agent works for a few minutes and its result is {result}. Follow it with "
                          f"get_agent_task('{task}') (or GET /v1/agent-tasks/{task}).",
         }
@@ -538,6 +539,17 @@ class Platform:
         summary = platform_agents.summarize(*found)
         authz.require_read(identity, summary["team"], f"agent task {task}")
         return summary
+
+    def follow_agent_task(self, task: str, token: str) -> dict[str, Any]:
+        """A task read with the follow token its requester got when starting it (no access token)."""
+        if not isinstance(task, str) or not TASK.match(task):
+            raise golden_paths.InvalidRequest("task must be a task id such as version-upgrade-1a2b3c4d.")
+        if not platform_agents.can_follow(task, token):
+            raise Forbidden("The follow token is not valid for this task, or it expired: use get_agent_task.")
+        found = self.cluster.get_agent_job(task)
+        if found is None:
+            raise NotFound(f"There is no agent task '{task}'.")
+        return platform_agents.summarize(*found)
 
     def list_agent_tasks(self, identity: Identity, agent: str | None = None) -> list[dict[str, Any]]:
         tasks = [platform_agents.summarize(job, result) for job, result in self.cluster.list_agent_jobs()]

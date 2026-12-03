@@ -10,10 +10,13 @@ result (a pull request or a review) in its termination message.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import re
 import secrets
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -109,6 +112,27 @@ def load(directory: Path) -> PlatformAgent:
 def catalog(directory: Path | None = None) -> dict[str, PlatformAgent]:
     base = directory or agents_dir()
     return {a.name: a for a in (load(f.parent) for f in sorted(base.glob("*/agent.yaml")))}
+
+
+# Following a task: whoever started it gets a token that reads only that task,
+# for an hour. The portal's form waits for the pull request with it, because
+# the person's own access token expires in a few minutes.
+FOLLOW_SECRET = (os.environ.get("AGENT_FOLLOW_SECRET") or secrets.token_hex(32)).encode()
+FOLLOW_SECONDS = 3600
+
+
+def follow_token(task: str, now: float | None = None) -> str:
+    expires = int(now if now is not None else time.time()) + FOLLOW_SECONDS
+    signature = hmac.new(FOLLOW_SECRET, f"{task}:{expires}".encode(), hashlib.sha256).hexdigest()
+    return f"{expires}.{signature}"
+
+
+def can_follow(task: str, token: str, now: float | None = None) -> bool:
+    expires, _, signature = str(token or "").partition(".")
+    if not expires.isdigit() or int(expires) < (now if now is not None else time.time()):
+        return False
+    expected = hmac.new(FOLLOW_SECRET, f"{task}:{expires}".encode(), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
 
 
 def new_task_id() -> str:

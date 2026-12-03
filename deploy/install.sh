@@ -186,6 +186,10 @@ if ! kubectl -n platform-system get secret keycloak-admin >/dev/null 2>&1; then
   secret keycloak-admin --from-literal=password="$(random 20)"
 fi
 secret identity-demo --from-literal=password="$DEMO_PASSWORD"
+# Signs the tokens with which the portal follows an agent task it started.
+if ! kubectl -n platform-system get secret platform-api-follow >/dev/null 2>&1; then
+  secret platform-api-follow --from-literal=secret="$(random 48)"
+fi
 # The portal's session secret, for the OIDC sign-in.
 if ! kubectl -n platform-system get secret portal-session >/dev/null 2>&1; then
   secret portal-session --from-literal=secret="$(random 32)"
