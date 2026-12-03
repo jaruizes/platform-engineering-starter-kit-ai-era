@@ -22,7 +22,7 @@ for folder in (
     'platform/access/identity', 'platform/access/cli', 'platform/capabilities/api',
     'platform/cognitive/knowledge/standards', 'platform/capabilities/golden-paths', 'platform/capabilities/infrastructure',
     'platform/ai/agent-tooling/skills', 'platform/ai/agent-tooling/instructions',
-    'platform/ai/agent-tooling/clients', 'examples/scenarios', 'deploy',
+    'platform/ai/agent-tooling/clients', 'demo', 'deploy',
 ):
     check((ROOT / folder).is_dir(), f'Missing responsibility directory: {folder}')
 

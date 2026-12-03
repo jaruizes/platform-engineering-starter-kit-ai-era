@@ -44,13 +44,13 @@ Only your current public IP can reach the platform and the Kubernetes API. To ad
 ALLOWED_CIDRS=203.0.113.10/32,198.51.100.0/24 make aws-up
 ```
 
-At the end it prints the URLs, which are the name AWS gives the load balancer with each port (`https://platform-starter-kit-123456.eu-west-1.elb.amazonaws.com:7007`), and three commands:
+At the end it prints a summary in numbered sections (the same as `make info`, which prints it again at any time): who to sign in as and the password of the sample people, the URLs (the name AWS gives the load balancer with each port, `https://platform-starter-kit-123456.eu-west-1.elb.amazonaws.com:7007`), how to connect Claude Code and `platformctl`, and the administrator accounts. It includes three commands:
 
 1. **Trust the CA of the demo**, once, so your browser shows no warning. The CA is created the first time and kept in `deploy/aws/.state`, so it stays the same demo after demo. Other people's browsers will show a warning they can accept.
 2. **Connect Claude Code** to the two MCP servers on AWS: the platform server with OAuth (sign in with Keycloak as `ana`, `marta` or `luis`, with the password `make aws-up` prints), the portal server with its token. They are added with local scope, so they replace the ones of `.mcp.json` in this folder until `make aws-down`. Start Claude Code with `NODE_EXTRA_CA_CERTS=deploy/aws/.state/ca.pem claude` so it trusts the CA.
 3. **Let git trust the CA** to clone the repositories the portal and the agents create.
 
-After that, `kubectl` points to the EKS cluster (context `platform-starter-kit-aws`, which needs the same AWS variables in your shell), and the demo is the same as on a laptop: [examples/scenarios/README.md](../../examples/scenarios/README.md), with `make demo-developer`, `make demo-agent`, `make demo-reset` and `make status`.
+After that, `kubectl` points to the EKS cluster (context `platform-starter-kit-aws`, which needs the same AWS variables in your shell), and the demo is the same as on a laptop: [demo/README.md](../../demo/README.md), with `make demo-developer`, `make demo-agent`, `make demo-reset` and `make status`.
 
 SonarQube is part of `make aws-up`: the Gitea runner is configured with its
 in-cluster URL and an analysis token, and a failed Sonar quality gate blocks
@@ -60,7 +60,7 @@ image creation and GitOps changes. To open the human UI, run
 `sonar-admin-auth` Secret in `platform-system`. The service quality card and
 `get_quality_status` MCP tool expose commit-linked gate evidence.
 
-For a complete human/agent workflow, see the [quality-gated Spring scenario](../../examples/scenarios/quality-gated-spring/README.md).
+For a complete human/agent workflow, see the [quality-gated Spring scenario](../../demo/guides/quality-gated-spring.md).
 
 ## Delete it
 

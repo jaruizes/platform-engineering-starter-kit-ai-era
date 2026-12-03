@@ -1,8 +1,8 @@
 # Usuarios y equipos de la demo
 
-Organización de ejemplo con la que se inicia sesión en el portal, en `platformctl` y en los agentes (Claude Code, Gemini CLI, Codex). Todas las personas existen a la vez en Keycloak (realm `platform`) y en el catálogo del portal, generadas desde un único fichero: [`platform/access/identity/organization.yaml`](../../../../platform/access/identity/organization.yaml).
+Organización de ejemplo con la que se inicia sesión en el portal, en `platformctl` y en los agentes (Claude Code, Gemini CLI, Codex). Todas las personas existen a la vez en Keycloak (realm `platform`) y en el catálogo del portal, generadas desde un único fichero: [`platform/access/identity/organization.yaml`](../platform/access/identity/organization.yaml).
 
-- **Contraseña:** `demo` en local (`make up`). En AWS es aleatoria: la muestra `make aws-up` al terminar y está en `DEMO_PASSWORD` de `deploy/aws/.state/tokens.env`.
+- **Contraseña:** `demo` en local (`make up`). En AWS es aleatoria. En los dos casos, `make info` la muestra junto a los usuarios, las URLs y las cuentas de administración (también sale al final de `make up` y `make aws-up`).
 - **Dónde se inicia sesión:** portal <http://localhost:7007>, Keycloak <http://localhost:8180/realms/platform/account>, `platform/access/cli/platformctl.py login`, y el navegador que abre el agente la primera vez que usa el servidor MCP `platform`.
 - **Cambiar de persona en el portal:** menú de usuario, *Sign out*, y volver a entrar. Si Keycloak recuerda la sesión anterior, cerrarla en <http://localhost:8180/realms/platform/account> o usar una ventana privada (una ventana por persona es lo más cómodo en la demo).
 
@@ -30,7 +30,7 @@ Organización de ejemplo con la que se inicia sesión en el portal, en `platform
 | `irene` | Irene Gómez | checkout, payments | developer | Pertenece a dos equipos: ella y su agente pueden actuar para ambos, y para nada más |
 | `nora` | Nora Vidal | (ninguno) | developer | Recién incorporada sin equipo: puede iniciar sesión, pero no ve ni puede pedir nada |
 
-Reglas que aplica la API de la plataforma (ver [identidad y acceso](../../../../docs/identity-and-access.md)):
+Reglas que aplica la API de la plataforma (ver [identidad y acceso](../docs/identity-and-access.md)):
 
 - **Ámbito de equipo:** cada persona crea, lee y borra solo lo de sus equipos; `platform-team` lee todo. Un agente tiene exactamente los equipos de su persona.
 - **Guardarraíles de agentes:** los agentes solo piden entornos `small` por su cuenta; lo demás pasa a aprobación. Una persona no tiene ese límite.
@@ -70,14 +70,14 @@ Cada fila se puede probar desde el portal, con `platformctl` o con un agente que
 | 12 | pablo (portal) | Ve AI Platform y una aprobación pendiente | Ve todos los equipos, pero no puede aprobar (no es aprobador) |
 | 13 | ana o pablo (portal) | *New platform capability* | Abre el pull request; sofia recibe una denegación |
 | 14 | agente de marta | Borra el entorno de sofia (`payments-dev`) | **Denegado**: no es de su equipo ni lo pidió un agente para marta |
-| 15 | diego con su agente | Demo Retail Sales Insights en el equipo retail | Igual que la [guía de ejecución](execution-guide.md), con propietario `retail` |
+| 15 | diego con su agente | Demo Retail Sales Insights en el equipo retail | Igual que la [guía de ejecución](guides/retail-sales-insights-runbook.md), con propietario `retail` |
 | 16 | administrador de Keycloak | Desactiva el cliente `claude-code` o cierra la sesión de marta | En menos de 5 minutos, la siguiente llamada del agente recibe 401 |
 
 La consola (<http://localhost:8080>) es de solo lectura: muestra todo, pero no permite aprobar.
 
 ## Añadir personas o equipos
 
-1. Editar [`platform/access/identity/organization.yaml`](../../../../platform/access/identity/organization.yaml).
+1. Editar [`platform/access/identity/organization.yaml`](../platform/access/identity/organization.yaml).
 2. `python3 platform/access/identity/sync-organization.py` regenera el realm de Keycloak y el catálogo del portal (`python3 deploy/check-repository.py` falla si no coinciden).
 3. `make up` vuelve a importar el realm y reconstruye el portal.
 

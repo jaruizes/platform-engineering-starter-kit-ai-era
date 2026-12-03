@@ -38,6 +38,4 @@ fi
 kubectl config use-context "k3d-$CLUSTER_NAME" >/dev/null
 
 "$ROOT/deploy/install.sh"
-
-echo
-echo "  Next: follow the demo script in examples/scenarios/README.md."
+"$ROOT/deploy/summary.sh"

@@ -35,7 +35,7 @@ data access and authorization. No dynamic SQL or direct DB credentials.
    backend, and asks the platform API to run this Golden Path (`golden-path.yaml`).
 3. Clone the Gitea repo. Replace its sample `operations.json` with reviewed
    GET operations from the backend API (for Retail use
-   [retail-operations.json](../../../../examples/scenarios/example/data/retail-operations.json)).
+   [retail-operations.json](../../../../demo/data/retail-operations.json)).
 4. Run its `pytest` checks and push to main. The generated Gitea pipeline
    builds amd64 and arm64 OCI images **without Docker daemon**, updates
    `deploy/mcp.yaml`, and Argo CD reconciles a Deployment and ClusterIP

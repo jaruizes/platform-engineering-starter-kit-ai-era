@@ -10,7 +10,7 @@ the portal (people). The design is in
 |---|---|
 | Groups `platform-team`, `checkout`, `payments`, `retail` | Teams, with the names of the catalog groups. A token carries them in `groups` |
 | Realm roles `developer`, `approver` | Roles. An approver decides on agents' requests of their teams (platform-team approvers: every team), never on one made on their own behalf |
-| Ten people: `ana`, `pablo`, `marta`, `carlos`, `luis`, `sofia`, `elena`, `diego`, `irene`, `nora` | The sample organization of the demo, in [`organization.yaml`](organization.yaml) and described in [users and teams](../../../examples/scenarios/example/demo/users-and-teams.md). Password `demo` locally (`DEMO_PASSWORD`), random on AWS |
+| Ten people: `ana`, `pablo`, `marta`, `carlos`, `luis`, `sofia`, `elena`, `diego`, `irene`, `nora` | The sample organization of the demo, in [`organization.yaml`](organization.yaml) and described in [users and teams](../../../demo/users-and-teams.md). Password `demo` locally (`DEMO_PASSWORD`), random on AWS |
 | Client `portal` | Confidential client (authorization code) for Backstage: people sign in, and the portal sends their token to the platform API. Its only redirect is `${PORTAL_URL}/api/auth/oidc/handler/frame` |
 | Clients `claude-code`, `gemini-cli` | Public clients (authorization code with PKCE) for agents acting for the person who signs in. The client is the agent identity (`azp`) |
 | Client `codex` | Public client with device flow: `platformctl.py login --client codex` gets a token for Codex |

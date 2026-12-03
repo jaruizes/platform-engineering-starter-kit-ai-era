@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[2]
 ANGULAR = ROOT / "platform/capabilities/golden-paths/angular-app/skeleton"
 MCP = ROOT / "platform/capabilities/golden-paths/api-mcp-adapter/skeleton"
 

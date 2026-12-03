@@ -45,7 +45,7 @@ The refactor should preserve command behavior. Runs requiring Docker, Kubernetes
 
 The `api-mcp-adapter` Golden Path lives in `platform/capabilities/golden-paths/api-mcp-adapter/` and is run by the platform API and exposed by the Backstage Software Template, the platform MCP `create_api_mcp_adapter` action and `platformctl`. It generates a Python Streamable HTTP MCP server deployed as a **private Deployment + ClusterIP Service** in the existing backend's ephemeral namespace via Gitea Actions and Argo CD. A per-user port-forward provides access to Claude Code. The server calls only approved GET endpoints through a declarative `operations.json` allowlist; Spring still owns PostgreSQL access and business logic. A local stdio fallback remains available for debugging.
 
-See the [two Retail Sales Insights specs](../examples/scenarios/example/specs/retail-sales-insights-01-app.md) and [fixture](../examples/scenarios/example/data/README.md). Production extensions (service auth, identity delegation, audit, rate limits, managed runtime) remain future architecture capabilities.
+See the [two Retail Sales Insights specs](../demo/specs/retail-sales-insights-01-app.md) and [fixture](../demo/data/README.md). Production extensions (service auth, identity delegation, audit, rate limits, managed runtime) remain future architecture capabilities.
 
 
 ### Private remote MCP adapter

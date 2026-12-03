@@ -6,10 +6,10 @@
 
 - Plataforma Starter Kit desplegada en local o en AWS y accesible desde el portátil.
 - Claude Code configurado con los servidores `platform` (acciones) y `portal` (contexto) MCP, y skills del repositorio.
-- **Identidad:** la demo se ejecuta como **diego** (equipo `retail`, contraseña `demo` en local). La primera vez que el agente usa el servidor `platform`, `/mcp` en Claude Code abre el navegador con el login de Keycloak: iniciar sesión como diego. Desde ese momento el agente actúa en su nombre, con sus equipos y nada más. En el portal, iniciar sesión también como diego (o como **elena**, aprobadora de retail, en otra ventana). Todas las personas y equipos están en [usuarios y equipos](users-and-teams.md).
+- **Identidad:** la demo se ejecuta como **diego** (equipo `retail`, contraseña `demo` en local). La primera vez que el agente usa el servidor `platform`, `/mcp` en Claude Code abre el navegador con el login de Keycloak: iniciar sesión como diego. Desde ese momento el agente actúa en su nombre, con sus equipos y nada más. En el portal, iniciar sesión también como diego (o como **elena**, aprobadora de retail, en otra ventana). Todas las personas y equipos están en [usuarios y equipos](../users-and-teams.md).
 - Comprobar la identidad antes de empezar: pedir al agente «¿quién soy en la plataforma?» (herramienta `whoami`) o ejecutar `platform/access/cli/platformctl.py login` y `platformctl.py whoami`. Debe responder diego, equipo `retail`.
 - Acceso a `kubectl` con contexto apuntando al cluster correcto, acceso a Gitea y permisos para ejecutar port-forward.
-- Dataset disponible en `../data/`.
+- Dataset disponible en `demo/data/`.
 - Los nombres indicados abajo son **ejemplos reproducibles del runbook**; las specs de producto no están acopladas a ellos.
 - No ejecutar `make demo-reset` sobre entornos que contienen otros trabajos sin comprobar antes su alcance.
 
@@ -17,7 +17,7 @@
 
 **Prompt de demostración:**
 
-> Implementa la funcionalidad descrita en `examples/scenarios/example/specs/retail-sales-insights-01-app.md`, utilizando los datos de `examples/scenarios/example/data/`. Cumple los criterios de aceptación y deja la aplicación accesible para validarla.
+> Implementa la funcionalidad descrita en `demo/specs/retail-sales-insights-01-app.md`, utilizando los datos de `demo/data/`. Cumple los criterios de aceptación y deja la aplicación accesible para validarla.
 
 **Qué debería resolver el agente sin instrucciones paso a paso:**
 
@@ -32,7 +32,7 @@
 
 1. `request_environment`: nombre `retail-demo`, equipo `retail`, tamaño `small`, TTL 8 h; verificar Ready con `get_environment`.
 2. `create_service`: `retail-sales-insights`, propietario `retail`, módulo `sales`, entorno `retail-demo`. El Golden Path incluye su propio `PostgresDatabase`; **no pedir otra**. El propietario debe ser un equipo de la persona: con propietario `platform-team` la plataforma lo deniega.
-3. Añadir los SQL `../data/V1__create_sales_schema.sql` y `V2__seed_demo_sales.sql` como migraciones de la aplicación generada; confirmar su carga con consultas.
+3. Añadir los SQL `demo/data/V1__create_sales_schema.sql` y `V2__seed_demo_sales.sql` como migraciones de la aplicación generada; confirmar su carga con consultas.
 4. `create_angular_app`: `retail-sales-web`, propietario `retail`, entorno `retail-demo`, backend `retail-sales-insights`.
 5. Implementar código y tests en **los repositorios generados en Gitea** y esperar a que sus pipelines y Argo CD confirmen el despliegue.
 6. Pedir al agente que demuestre la interfaz en los dos tamaños de pantalla de la spec; los criterios visuales requieren inspección, no basta con que las APIs devuelvan 200.
@@ -76,7 +76,7 @@ No basta con verificar las cuatro respuestas HTTP 200 en DevTools. Debe comproba
 **Prompt de demostración:**
 
 > Amplía la solución existente según
-> `examples/scenarios/example/specs/retail-sales-insights-02-zero-ui.md`.
+> `demo/specs/retail-sales-insights-02-zero-ui.md`.
 > Quiero consultar los mismos datos desde Claude Code, incluso al abrirlo
 > en un directorio diferente o desde otro portátil autorizado.
 
@@ -93,7 +93,7 @@ sin crear otro backend ni otra base de datos.
    `backend_service=retail-sales-insights`, `environment=retail-demo`.
 3. Clonar el repositorio generado en Gitea y sustituir el sample
    `operations.json` por la allowlist
-   `examples/scenarios/example/data/retail-operations.json`.
+   `demo/data/retail-operations.json`.
 4. Ejecutar su suite de tests; hacer commit y push a `main`.
 5. Esperar al pipeline Gitea (tests, build multi-arquitectura y publicación al
    registro) y al sync de Argo CD. El manifiesto
@@ -212,7 +212,7 @@ por distintos asistentes, **sin publicar una API en Internet**.
 
 ## 3. Diagnóstico y límites actuales
 
-- Los repositorios de aplicaciones ya generados **no se actualizan automáticamente** al modificar un Golden Path; revisar [incidencias conocidas y migración de plantillas](../../../../docs/golden-path-troubleshooting.md).
+- Los repositorios de aplicaciones ya generados **no se actualizan automáticamente** al modificar un Golden Path; revisar [incidencias conocidas y migración de plantillas](../../docs/golden-path-troubleshooting.md).
 - Si el frontend muestra HTML sin diseño, verificar que sus hojas CSS se generan, empaquetan y cargan, y que cumple los criterios de diseño de la Spec 01.
 - Si el MCP rechaza `previousFrom`, usar una versión del adaptador que soporte parámetros `camelCase`.
 - Si Claude devuelve un error genérico, usar el adaptador que preserva errores seguros como `ToolError`.
@@ -224,7 +224,7 @@ por distintos asistentes, **sin publicar una API en Internet**.
 
 ## 4. Acto de identidad (opcional, unos 5 minutos)
 
-Muestra que la plataforma sabe **quién** actúa (persona o agente), **en nombre de quién** y **qué puede hacer**, sea cual sea el canal. Usar las personas de [usuarios y equipos](users-and-teams.md); conviene tener una ventana privada del navegador por persona.
+Muestra que la plataforma sabe **quién** actúa (persona o agente), **en nombre de quién** y **qué puede hacer**, sea cual sea el canal. Usar las personas de [usuarios y equipos](../users-and-teams.md); conviene tener una ventana privada del navegador por persona.
 
 | Paso | Quién | Acción | Qué se observa |
 |---|---|---|---|
@@ -265,6 +265,6 @@ kubectl -n env-retail-demo get pods
 kubectl -n env-retail-demo get deployment retail-sales-web retail-sales-mcp
 ~~~
 
-Ver [guía de incidencias](../../../../docs/golden-path-troubleshooting.md)
+Ver [guía de incidencias](../../docs/golden-path-troubleshooting.md)
 para los valores concretos y las instrucciones GitOps. No reducir la memoria
 de Spring ni trasladar y recrear la base de datos solo para resolver la cuota.

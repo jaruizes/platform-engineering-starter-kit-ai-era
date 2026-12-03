@@ -8,10 +8,11 @@ A 15–20 minute demo of a platform working as an **engineering control plane**:
 
 ```bash
 make up            # once: creates the local platform (takes a few minutes)
+make info          # where to open everything, who to sign in as and the passwords
 make demo-reset    # before every demo: clean state
 ```
 
-Open the portal at <http://localhost:7007> and sign in with Keycloak as **sofia** (team payments, password `demo`); keep it visible during the whole demo. Everyone you can sign in as, with their teams and roles, is in [users and teams](example/demo/users-and-teams.md). The portal shows what the signed-in person's teams have, and only the platform API decides what they may do. The lighter, read-only console at <http://localhost:8080> shows the same approvals and metrics for every team.
+Open the portal at <http://localhost:7007> and sign in with Keycloak as **sofia** (team payments, password `demo`); keep it visible during the whole demo. Everyone you can sign in as, with their teams and roles, is in [users and teams](../users-and-teams.md). The portal shows what the signed-in person's teams have, and only the platform API decides what they may do. The lighter, read-only console at <http://localhost:8080> shows the same approvals and metrics for every team.
 
 To use a real coding agent, connect it to the two MCP servers: `platform` (`http://localhost:8081/mcp`) to act, signing in with Keycloak, and `portal` (`http://localhost:7007/api/mcp-actions/v1/context`, with the header `Authorization: Bearer platform-starter-kit-local-demo`) to read context. This repository already includes a `.mcp.json` and two skills ([platform Golden Paths](../../platform/ai/agent-tooling/skills/platform-golden-paths/SKILL.md) and [Spring services](../../platform/ai/agent-tooling/skills/spring-service/SKILL.md)), so [Claude Code](https://claude.com/claude-code) opened in this folder offers both servers and knows how to use the platform. For any other agent:
 
@@ -35,7 +36,7 @@ In the portal:
 2. Open the environment in the catalog: it is ready in seconds, with a CPU and memory budget, access for the team and an expiry date. The **Golden Path request** card shows it was requested by a **human** (sofia, payments), and what it costs.
 3. **Self Service → Spring service.** Name `refunds-api`, owner *Payments*, environment `payments-dev`. The repository follows the engineering standards from the first commit, the pipeline builds it and it is deployed to the environment with health probes, resource limits, a hardened security context and ownership labels. The **Kubernetes** tab of the service shows its pods.
 
-Prefer the terminal? `platform/access/cli/platformctl.py login` as sofia, then `platformctl.py request-environment payments payments-dev "Test refunds" --size medium --ttl 48`: the same platform API, the same identity. (`make demo-developer` applies [`environment.yaml`](developer/environment.yaml) and [`service.yaml`](developer/service.yaml) with your own `kubectl` access, as a cluster administrator would.)
+Prefer the terminal? `platform/access/cli/platformctl.py login` as sofia, then `platformctl.py request-environment payments payments-dev "Test refunds" --size medium --ttl 48`: the same platform API, the same identity. (`make demo-developer` applies [`environment.yaml`](../manifests/developer/environment.yaml) and [`service.yaml`](../manifests/developer/service.yaml) with your own `kubectl` access, as a cluster administrator would.)
 
 ## Act 2: the agent (Platform Engineering in the AI era)
 
@@ -61,7 +62,7 @@ Ask the agent, in plain language:
 5. **"And one that stays for two weeks."**
    - Stopped by the cost guardrail that applies to everyone, humans included: environments live at most 72 hours. Approval cannot bypass it.
 
-6. **"Implement the spec examples/scenarios/example/specs/loyalty-points.md and deploy it in that environment."**
+6. **"Implement the spec demo/specs/loyalty-points.md and deploy it in that environment."**
    - *Golden Path:* the agent calls `create_service` with the environment: a repository from the Spring service template, with its pipeline and its `deploy/` folder (the `SpringService` and its PostgreSQL database).
    - *Delivery:* the agent implements the spec and pushes to `main`. The pipeline (Gitea Actions) runs the tests and the architecture rules, builds the image with Jib and writes it into `deploy/spring-service.yaml`; Argo CD applies `deploy/` to the environment ([localhost:8082](http://localhost:8082)).
    - *Guardrails:* Argo CD deploys with its own identity, but the platform still knows the agent asked for it, so the agent guardrails apply too.
@@ -134,7 +135,7 @@ The checks run with `make capability NAME=<name>` and in CI ([`.github/workflows
 
 - **The portal shows the sign-in page again:** sign in again; Keycloak restarts without sessions (`make up` imports the realm on every start).
 - **"Sign in to the portal with the platform identity" in a template or the AI Platform page:** the Keycloak session expired; reload the page and sign in.
-- **"Team scope: ..." or "You cannot decide on it":** that is the platform deciding by team and role. Check who you are signed in as and [users and teams](example/demo/users-and-teams.md).
+- **"Team scope: ..." or "You cannot decide on it":** that is the platform deciding by team and role. Check who you are signed in as and [users and teams](../users-and-teams.md).
 - **The console is empty:** run `make status`. If Golden Path resources are missing, run `make up` again; it is idempotent.
 - **"Team already has 3 active environments":** that is the team budget guardrail. Run `make demo-reset`.
 - **A new capability is not in the portal:** the portal reads capabilities from the cluster every 15 seconds; check `make capabilities`. A proposal is read from the open pull requests of the platform repository.
@@ -149,11 +150,11 @@ This example deliberately keeps **product specifications** separate from
 **platform execution instructions**. It uses a fixed synthetic dataset
 (12 products, 3 stores, 196 sales) for repeatable results.
 
-- [Spec 01 — Business API and polished, responsive dashboard](example/specs/retail-sales-insights-01-app.md).
-- [Spec 02 — Consult the same business insights using natural language](example/specs/retail-sales-insights-02-zero-ui.md).
-- [Start here: demo overview](example/demo/README.md).
-- [Presenter's runbook](example/demo/execution-guide.md): prompts, example tool sequence, port-forward, API checks and Zero-UI verification.
-- [Dataset and expected numbers](example/data/README.md).
+- [Spec 01 — Business API and polished, responsive dashboard](../specs/retail-sales-insights-01-app.md).
+- [Spec 02 — Consult the same business insights using natural language](../specs/retail-sales-insights-02-zero-ui.md).
+- [Start here: demo overview](retail-sales-insights.md).
+- [Presenter's runbook](retail-sales-insights-runbook.md): prompts, example tool sequence, port-forward, API checks and Zero-UI verification.
+- [Dataset and expected numbers](../data/README.md).
 
 For the AI-native SDLC demonstration, give the agent only the corresponding
 spec and dataset. Do not copy the technical runbook into the product requirements:

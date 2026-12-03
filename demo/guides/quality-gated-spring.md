@@ -5,7 +5,7 @@ spec into a Spring service through the platform template, CI applies the same
 quality controls to human and agent changes, and GitOps deploys only a passing
 commit to an ephemeral environment.
 
-The product request is [`discount-service.md`](../example/specs/discount-service.md).
+The product request is [`discount-service.md`](../specs/discount-service.md).
 It defines the service, its API, business rules, sample customers and
 acceptance criteria. The repo template and platform policy supply the
 architecture and technical constraints.
@@ -35,7 +35,7 @@ kubectl -n platform-system get secret sonar-admin-auth -o jsonpath='{.data.passw
 
 Give it this task, attaching or pointing it at the spec:
 
-> Implement `examples/scenarios/example/specs/discount-service.md` as a new
+> Implement `demo/specs/discount-service.md` as a new
 > Spring service. Use the platform Golden Path and the `spring-service` skill;
 > do not scaffold by hand. Request a small 8-hour ephemeral environment for
 > team `checkout`, create `discount-service` from the template with that
@@ -63,10 +63,11 @@ Expected platform flow:
 5. The image is built and pushed; Argo CD deploys it with its PostgreSQL
    capability into the ephemeral environment. The agent polls
    `get_service_status` until ready.
-6. Run the black-box acceptance checks from this folder:
+6. Run the black-box acceptance checks:
 
    ```bash
-   ./run-e2e.sh discount-service <environment-name>
+   make demo-spring-e2e ENVIRONMENT=<environment-name>
+   # or: demo/scripts/quality-gated-spring-e2e.sh discount-service <environment-name>
    ```
 
 The end-to-end script port-forwards the service and checks the expected

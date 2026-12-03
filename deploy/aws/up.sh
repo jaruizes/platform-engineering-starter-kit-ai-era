@@ -103,34 +103,4 @@ export PLATFORM_CA_FILE="$STATE/ca.pem"
 # The pipelines push the service images to ECR, with the runner's Pod Identity role.
 export SERVICE_IMAGE_REPOSITORY="$(out service_image_repository)" JIB_FLAGS="-Djib.to.credHelper=ecr-login"
 "$ROOT/deploy/install.sh"
-
-base="https://$PUBLIC_HOST"
-cat <<MSG
-
-  Trust the CA of the demo once, so the browser shows no warning (macOS):
-    sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain $STATE/ca.pem
-
-  Sign in to the portal ($base:7007) and platformctl as any person of
-  examples/scenarios/example/demo/users-and-teams.md (ana, marta, carlos, luis...)
-  with the password $DEMO_PASSWORD
-
-  Connect Claude Code to the MCP servers on AWS (local scope: it takes
-  precedence over .mcp.json in this folder; make aws-down removes them).
-  The platform server asks you to sign in (OAuth with Keycloak) on first use:
-    claude mcp add --scope local --transport http --client-id claude-code --callback-port 33418 \\
-      platform $base:8081/mcp
-    claude mcp add --scope local --transport http portal $base:7007/api/mcp-actions/v1/context \\
-      --header "Authorization: Bearer $PORTAL_MCP_TOKEN"
-  and start it so it trusts the CA:
-    NODE_EXTRA_CA_CERTS=$STATE/ca.pem claude
-
-  Use the platform from the terminal (no portal needed):
-    export PLATFORM_API_URL=$base:8083 PLATFORM_ISSUER=$base:8180/realms/platform SSL_CERT_FILE=$STATE/ca.pem
-    platform/access/cli/platformctl.py login
-    platform/access/cli/platformctl.py whoami
-
-  To clone the repositories of the Git server:
-    git config --global http.$base:3000/.sslCAInfo $STATE/ca.pem
-
-  Next: follow the demo script in examples/scenarios/README.md. When you are done: make aws-down
-MSG
+"$ROOT/deploy/summary.sh"

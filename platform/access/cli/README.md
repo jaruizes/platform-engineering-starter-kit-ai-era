@@ -22,7 +22,7 @@ platform/access/cli/platformctl.py approve <id> --note "Load test"   # approvers
 platform/access/cli/platformctl.py reject <id> --note "Use a medium one"
 ```
 
-The people you can sign in as are in [users and teams](../../../examples/scenarios/example/demo/users-and-teams.md).
+The people you can sign in as are in [users and teams](../../../demo/users-and-teams.md) (`make info` prints them with their password). Every command with demo examples: [demo/platformctl.md](../../../demo/platformctl.md).
 
 Tokens are kept in `~/.config/platformctl/` (readable only by you) and
 refreshed while the session lasts.

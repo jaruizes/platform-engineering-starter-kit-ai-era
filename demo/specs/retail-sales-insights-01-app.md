@@ -149,4 +149,4 @@ Estos son **resultados visuales y de usabilidad exigibles**, no una prescripció
 
 Compras o pedidos nuevos, devoluciones, administración de inventario, edición de ventas, datos reales, cuentas de clientes, pagos, ingestión continua, herramientas BI externas, consultas SQL libres y el acceso conversacional de la Spec 02.
 
-**La especificación no prescribe el proceso de construcción.** Para la ejecución guiada de la demo, existe una [guía separada](../demo/execution-guide.md).
+**La especificación no prescribe el proceso de construcción.** Para la ejecución guiada de la demo, existe una [guía separada](../guides/retail-sales-insights-runbook.md).

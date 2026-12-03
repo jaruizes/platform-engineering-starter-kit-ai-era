@@ -28,9 +28,9 @@ same ephemeral namespace as the backend. Each person opens their own
 Kubernetes port-forward and registers it in Claude Code with `--scope user`,
 so it can be used from any folder. Local stdio remains an optional fallback.
 The Retail specs describe **expected product behavior**, not a prescribed
-MCP workflow. See [Retail Spec 01](../../../examples/scenarios/example/specs/retail-sales-insights-01-app.md)
-and [Retail Spec 02](../../../examples/scenarios/example/specs/retail-sales-insights-02-zero-ui.md).
+MCP workflow. See [Retail Spec 01](../../../demo/specs/retail-sales-insights-01-app.md)
+and [Retail Spec 02](../../../demo/specs/retail-sales-insights-02-zero-ui.md).
 The tool-by-tool demo path is intentionally isolated in the
-[presenter's runbook](../../../examples/scenarios/example/demo/execution-guide.md).
+[presenter's runbook](../../../demo/guides/retail-sales-insights-runbook.md).
 Keep platform discovery and execution rules in these agent instructions and
 skills, not in product specifications.

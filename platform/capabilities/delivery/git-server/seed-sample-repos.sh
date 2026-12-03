@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publishes the sample repositories (examples/repositories/<name>) in the
+# Publishes the sample repositories (demo/repositories/<name>) in the
 # platform organization of the Git server, for the platform agents to work
 # on. Existing ones are left as they are; with --reset they start again.
 set -euo pipefail
@@ -12,7 +12,7 @@ api() { curl -fsS -u "$user:$password" -H 'Content-Type: application/json' "$@";
 
 for _ in $(seq 1 30); do api "$GIT_URL/api/v1/version" >/dev/null 2>&1 && break; sleep 2; done
 
-for source in "$ROOT"/examples/repositories/*/; do
+for source in "$ROOT"/demo/repositories/*/; do
   name="$(basename "$source")"
   repo="platform/$name"
   if api "$GIT_URL/api/v1/repos/$repo" >/dev/null 2>&1; then

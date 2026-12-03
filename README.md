@@ -158,7 +158,7 @@ The demo shows a platform working as an engineering control plane, in three acts
 
 *Autonomy for agents, control for the organization.*
 
-The full script, with what to say in each act, is in [examples/scenarios/README.md](examples/scenarios/README.md).
+The full script, with what to say in each act, is in [demo/guides/platform-tour.md](demo/guides/platform-tour.md); everything the demo uses (guides, specs, data, sample repositories, users) is in [`demo/`](demo/README.md).
 
 ---
 
@@ -209,7 +209,7 @@ platform/
   integrations/crossplane/    # Crossplane control plane
 
 deploy/                       # Local / AWS / shared installer
-examples/scenarios/           # Demos and acceptance flows
+demo/                         # Everything to show: guides, specs, data, sample repositories, users
 ```
 
 The knowledge layer currently contains versioned standards; RAG, GraphRAG and ontologies remain roadmap capabilities. Agent runtime, model gateway, observability and FinOps are similarly roadmap where not implemented.
@@ -219,17 +219,17 @@ The knowledge layer currently contains versioned standards; RAG, GraphRAG and on
 This example separates **WHAT** (product requirements and acceptance criteria) from
 **HOW** (platform discovery, agent tooling and demonstrator operations).
 
-- [Spec 01 — Sales dashboard and business API](examples/scenarios/example/specs/retail-sales-insights-01-app.md):
+- [Spec 01 — Sales dashboard and business API](demo/specs/retail-sales-insights-01-app.md):
   what to build, business rules and measurable **visual design** requirements
   (KPI cards, professional typography, responsive layouts, empty/error states).
-- [Spec 02 — Conversational access, Zero-UI](examples/scenarios/example/specs/retail-sales-insights-02-zero-ui.md):
+- [Spec 02 — Conversational access, Zero-UI](demo/specs/retail-sales-insights-02-zero-ui.md):
   what the existing service must enable through natural-language queries, without
   prescribing MCP tools, Python or deployment steps.
-- [Demo entry point](examples/scenarios/example/demo/README.md) and
-  [presenter's technical runbook](examples/scenarios/example/demo/execution-guide.md):
+- [Demo entry point](demo/guides/retail-sales-insights.md) and
+  [presenter's technical runbook](demo/guides/retail-sales-insights-runbook.md):
   where the platform-specific instructions, MCP tool names and port-forward
   verification commands live. **Do not pass the runbook as the functional spec.**
-- [Deterministic SQL/CSV data + expected metrics](examples/scenarios/example/data/README.md)
+- [Deterministic SQL/CSV data + expected metrics](demo/data/README.md)
   and [API-to-MCP Golden Path](platform/capabilities/golden-paths/api-mcp-adapter/README.md).
 
 The agent should discover and consume the platform through its connected MCP,
@@ -244,7 +244,7 @@ their **own** `kubectl -n env-retail-demo port-forward svc/retail-sales-mcp
 `claude mcp add --scope user --transport http retail-sales
 http://127.0.0.1:18081/mcp`. An attendee on another computer needs their
 own Kubernetes/AWS identity and access to the cluster API (not the presenter's
-localhost). Read the [presenter's runbook](examples/scenarios/example/demo/execution-guide.md)
+localhost). Read the [presenter's runbook](demo/guides/retail-sales-insights-runbook.md)
 and [Golden Path guide](platform/capabilities/golden-paths/api-mcp-adapter/README.md)
 before the demo.
 
@@ -277,12 +277,12 @@ make down            # remove everything
 | Platform console (dashboard, read-only) | <http://localhost:8080> |
 | Platform MCP server, for agents (actions, OAuth sign-in) | `http://localhost:8081/mcp` |
 | Platform API, for the portal, the MCP server and [`platformctl`](platform/access/cli/README.md) | `http://localhost:8083` (Keycloak tokens: `platformctl.py login`) |
-| Identity (Keycloak): people, teams and agents | <http://localhost:8180> (ten sample people in four teams, password `demo`: [users and teams](examples/scenarios/example/demo/users-and-teams.md); [details](platform/access/identity/README.md)) |
+| Identity (Keycloak): people, teams and agents | <http://localhost:8180> (ten sample people in four teams, password `demo`, `make info` lists them: [users and teams](demo/users-and-teams.md); [details](platform/access/identity/README.md)) |
 | Portal MCP server, for agents (context, read-only) | `http://localhost:7007/api/mcp-actions/v1/context` |
 | Git server with the repositories the Golden Paths create | <http://localhost:3000> (to sign in as `platform-admin`: `kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.password}' \| base64 -d`) |
 | Metrics in Prometheus format | <http://localhost:8080/metrics> |
 
-To connect a real agent, see [Claude Code, Codex and Gemini CLI setup](platform/ai/agent-tooling/README.md). Claude Code it reads [`.mcp.json`](.mcp.json) (the `platform` and `portal` servers) and the skills in [`platform/ai/agent-tooling/skills/`](platform/ai/agent-tooling/skills). Then follow [the demo script](examples/scenarios/README.md).
+To connect a real agent, see [Claude Code, Codex and Gemini CLI setup](platform/ai/agent-tooling/README.md). Claude Code it reads [`.mcp.json`](.mcp.json) (the `platform` and `portal` servers) and the skills in [`platform/ai/agent-tooling/skills/`](platform/ai/agent-tooling/skills). Then follow [the demo script](demo/README.md).
 
 `PORTAL=false make up` skips the portal (zero UI). Every capability keeps working through the MCP server and `platformctl`: the Golden Paths and capability proposals belong to the platform API, not to the portal.
 
@@ -325,7 +325,7 @@ Only your public IP can reach it. See [deploy/aws](deploy/aws/README.md) for the
 - [x] **Platform capabilities:** a definition schema, a portal form that proposes them as pull requests, an agent skill that builds them, checks with a traceability matrix, and a PostgreSQL database as the first one
 - [x] **Delivery:** a pipeline per service (Gitea Actions, Jib) and GitOps with Argo CD, so an agent can implement a spec, deploy it and call it
 - [x] **Software quality & governance:** versioned Spring v2 quality profile, blocking JUnit/ArchUnit/JaCoCo/SonarQube gates before image publication and GitOps, commit-linked findings, read-only MCP status, Backstage service card and shared agent skill. SonarQube is installed and started by `make up` and `make aws-up`.
-- [x] **Quality-gated Spring service demo:** product spec, Golden Path implementation flow, ephemeral delivery and black-box E2E checks: [`examples/scenarios/quality-gated-spring/`](examples/scenarios/quality-gated-spring/).
+- [x] **Quality-gated Spring service demo:** product spec, Golden Path implementation flow, ephemeral delivery and black-box E2E checks: [`demo/guides/quality-gated-spring.md`](demo/guides/quality-gated-spring.md).
 - [x] **Zero-UI API-to-MCP Golden Path:** portal template and platform MCP tool, read-only allowlisted adapter skeleton and contract tests; two retail specs and repeatable synthetic SQL/CSV fixture. Demo app is generated by executing the specs.
 - [x] **Supply chain:** SBOM (CycloneDX) and vulnerability scan (Trivy) in the pipeline, with a deterministic gate and commit-linked evidence; per-service status and "who uses this library" in the platform API, MCP, CLI and portal
 - [x] **Platform agents:** version upgrade, API documentation, vulnerability remediation and pull request review (with an OWASP Top 10 security mode) agents run by the platform (one Job per task, own Git accounts, no cluster access), requested from the portal, `platformctl` or MCP; sample repositories in the Git server. Test and DevOps agents, AI gateway and knowledge base shown as coming soon

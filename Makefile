@@ -14,20 +14,23 @@ down: ## Delete the local platform
 aws-up: ## Create the platform on AWS for a demo (AWS credentials in environment variables)
 	@deploy/aws/up.sh
 
+info: ## Show where to open the platform, who to sign in as (with passwords) and how to connect agents
+	@deploy/summary.sh
+
 aws-down: ## Delete the platform on AWS
 	@deploy/aws/down.sh
 
 demo-developer: ## Act 1: a developer requests an environment and deploys a service
-	kubectl apply -f examples/scenarios/developer/environment.yaml
+	kubectl apply -f demo/manifests/developer/environment.yaml
 	kubectl wait environments.platform.starterkit.dev/payments-dev --for=condition=Ready --timeout=120s
-	kubectl apply -f examples/scenarios/developer/service.yaml
+	kubectl apply -f demo/manifests/developer/service.yaml
 	kubectl get environments.platform.starterkit.dev,springservices.platform.starterkit.dev,apps.platform.starterkit.dev -A
 
 demo-agent: ## Act 2 without an AI agent: a scripted agent talks to the MCP server
 	kubectl -n platform-system exec deploy/platform-mcp -- python -m platform_mcp.simulate_agent
 
 demo-reset: ## Back to a clean state before the next demo
-	@examples/scenarios/reset.sh
+	@demo/scripts/reset.sh
 
 status: ## Show environments, services and pending approvals
 	@kubectl get environments.platform.starterkit.dev
@@ -58,7 +61,7 @@ demo-quality: ## Demonstrate an ArchUnit violation failing and its correction pa
 	@python3 platform/capabilities/quality/runtime/demo.py
 
 demo-spring-e2e: ## Run discount-service black-box acceptance checks in an ephemeral environment
-	@examples/scenarios/quality-gated-spring/run-e2e.sh $(or $(SERVICE),discount-service) $(ENVIRONMENT)
+	@demo/scripts/quality-gated-spring-e2e.sh $(or $(SERVICE),discount-service) $(ENVIRONMENT)
 
 test: ## Run the unit tests of the platform API, MCP server, console, platform agents and capability tools
 	$(PYTHON) -m pytest -q platform/capabilities/api/tests
@@ -66,6 +69,6 @@ test: ## Run the unit tests of the platform API, MCP server, console, platform a
 	$(PYTHON) -m pytest -q platform/capabilities/tools/tests
 	$(PYTHON) -m pytest -q platform/capabilities/quality/runtime/tests
 	PYTHONPATH=platform/capabilities/agents/runner $(PYTHON) -m pytest -q platform/capabilities/agents/runner/tests
-	PYTHONPATH=platform/capabilities/golden-paths/api-mcp-adapter/skeleton $(PYTHON) -m pytest -q platform/capabilities/golden-paths/api-mcp-adapter/skeleton/tests examples/scenarios/example/tests
+	PYTHONPATH=platform/capabilities/golden-paths/api-mcp-adapter/skeleton $(PYTHON) -m pytest -q platform/capabilities/golden-paths/api-mcp-adapter/skeleton/tests demo/tests
 
-.PHONY: help up down aws-up aws-down demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test
+.PHONY: help up down aws-up aws-down info demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test

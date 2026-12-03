@@ -25,7 +25,7 @@ docker build --build-context standards=../../cognitive/knowledge/standards --bui
 
 ## People sign in with Keycloak
 
-People sign in with the platform identity provider (Keycloak, realm `platform`, client `portal`; [`app-config.yaml`](app-config.yaml) `auth.providers.oidc`), and are resolved to their catalog user by the local part of their email (`marta@starterkit.local` → `user:default/marta`). The catalog's [`org.yaml`](catalog/org.yaml) and the realm come from the same [`organization.yaml`](../identity/organization.yaml); the demo people are in [users and teams](../../../examples/scenarios/example/demo/users-and-teams.md).
+People sign in with the platform identity provider (Keycloak, realm `platform`, client `portal`; [`app-config.yaml`](app-config.yaml) `auth.providers.oidc`), and are resolved to their catalog user by the local part of their email (`marta@starterkit.local` → `user:default/marta`). The catalog's [`org.yaml`](catalog/org.yaml) and the realm come from the same [`organization.yaml`](../identity/organization.yaml); the demo people are in [users and teams](../../../demo/users-and-teams.md).
 
 The portal decides nothing. Every template declares `formDecorators: [{id: platform-identity}]`: when the person submits it, the frontend gets their Keycloak access token and passes it as a task secret, and the actions call the platform API with it. The home and AI Platform pages send the same token (header `X-Platform-Token`) to read the overview and to approve or reject. The portal's own Kubernetes identity only reads; it has no token of its own for the platform API.
 

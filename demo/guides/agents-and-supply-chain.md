@@ -28,9 +28,10 @@ Los actos son independientes: se pueden hacer en otro orden o solo algunos. El a
     --from-literal=ANTHROPIC_API_KEY=sk-ant-...
   ~~~
 
-  En AWS, `AGENTS_MODEL_PROVIDER=bedrock make aws-up` usa Amazon Bedrock (ver [platform/capabilities/agents/README.md](../../../../platform/capabilities/agents/README.md)). Sin acceso al modelo los agentes aparecen igual, y cada tarea falla diciendo qué falta.
+  En AWS, `AGENTS_MODEL_PROVIDER=bedrock make aws-up` usa Amazon Bedrock (ver [platform/capabilities/agents/README.md](../../platform/capabilities/agents/README.md)). Sin acceso al modelo los agentes aparecen igual, y cada tarea falla diciendo qué falta.
 - **El runner de pipelines con Trivy.** La imagen del runner (`platform/capabilities/delivery/runner`) incluye ahora Trivy. Si la plataforma se desplegó antes de este cambio, hay que reconstruir la imagen del runner (`make up` lo hace).
-- **Identidad:** la demo se ejecuta como **marta** (equipo `checkout`, contraseña `demo` en local), dueña de los tres repositorios de ejemplo. **carlos**, responsable técnico de checkout, es quien revisa y fusiona. **luis** (equipo `payments`) sirve para enseñar que no puede pedir agentes sobre repositorios de checkout. Todas las personas están en [usuarios y equipos](users-and-teams.md).
+- `make info` muestra las URLs, las personas con su contraseña y si los agentes tienen acceso al modelo.
+- **Identidad:** la demo se ejecuta como **marta** (equipo `checkout`, contraseña `demo` en local), dueña de los tres repositorios de ejemplo. **carlos**, responsable técnico de checkout, es quien revisa y fusiona. **luis** (equipo `payments`) sirve para enseñar que no puede pedir agentes sobre repositorios de checkout. Todas las personas están en [usuarios y equipos](../users-and-teams.md).
 - Iniciar sesión en el CLI y comprobar los agentes:
 
   ~~~bash
@@ -203,7 +204,7 @@ Límites que conviene decir si preguntan:
 Deja los repositorios de ejemplo como al principio y borra las tareas de los agentes:
 
 ~~~bash
-examples/scenarios/reset.sh
+demo/scripts/reset.sh
 # o solo los repositorios:
 platform/capabilities/delivery/git-server/seed-sample-repos.sh --reset
 ~~~

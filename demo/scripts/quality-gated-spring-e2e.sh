@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SERVICE="${1:-discount-service}"
-ENVIRONMENT="${2:?usage: run-e2e.sh [service] <environment-name>}"
+ENVIRONMENT="${2:?usage: quality-gated-spring-e2e.sh [service] <environment-name>}"
 NAMESPACE="env-$ENVIRONMENT"
 LOCAL_PORT="${LOCAL_PORT:-18080}"
 forward=""

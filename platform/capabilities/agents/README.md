@@ -16,7 +16,7 @@ is something a person decides on: a pull request or a review.
 Coming soon in Self Service: the test agent and the DevOps agent, and for
 applications, AI gateway access and a knowledge base.
 
-The sample repositories are in [`examples/repositories`](../../../examples/repositories)
+The sample repositories are in [`demo/repositories`](../../../demo/repositories)
 and `make up` publishes them in the Git server.
 
 ## How it works

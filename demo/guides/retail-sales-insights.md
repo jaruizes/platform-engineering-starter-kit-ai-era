@@ -10,9 +10,9 @@ La demo demuestra dos resultados distintos utilizando **especificaciones de prod
 - [Spec 01 — Producto y dashboard](../specs/retail-sales-insights-01-app.md).
 - [Spec 02 — Acceso Zero-UI](../specs/retail-sales-insights-02-zero-ui.md).
 - [Dataset determinista y valores esperados](../data/README.md).
-- [Guía técnica del presentador](execution-guide.md).
-- [Guía de la demo de agentes de plataforma y cadena de suministro](agents-guide.md): actualización de versiones, revisión de PR, documentación de APIs, SBOM, vulnerabilidades y OWASP.
-- [Usuarios y equipos](users-and-teams.md): con quién iniciar sesión en el portal, `platformctl` y los agentes, y la matriz de pruebas de identidad y aprobaciones.
+- [Guía técnica del presentador](retail-sales-insights-runbook.md).
+- [Guía de la demo de agentes de plataforma y cadena de suministro](agents-and-supply-chain.md): actualización de versiones, revisión de PR, documentación de APIs, SBOM, vulnerabilidades y OWASP.
+- [Usuarios y equipos](../users-and-teams.md): con quién iniciar sesión en el portal, `platformctl` y los agentes, y la matriz de pruebas de identidad y aprobaciones.
 
 ## Qué se entrega al agente
 
@@ -30,7 +30,7 @@ La guía de ejecución existe para que el presentador compruebe el resultado y p
 
 ## Identidad
 
-La demo se ejecuta como **diego** (equipo `retail`): el agente inicia sesión en Keycloak la primera vez que usa el servidor MCP `platform` y actúa en su nombre, con sus equipos. Las peticiones que superan los guardarraíles de agentes las aprueba **elena** (aprobadora de retail), nunca diego. Ver [usuarios y equipos](users-and-teams.md).
+La demo se ejecuta como **diego** (equipo `retail`): el agente inicia sesión en Keycloak la primera vez que usa el servidor MCP `platform` y actúa en su nombre, con sus equipos. Las peticiones que superan los guardarraíles de agentes las aprueba **elena** (aprobadora de retail), nunca diego. Ver [usuarios y equipos](../users-and-teams.md).
 
 ## Multiusuario: una misma instancia MCP, varios Claude Code
 
@@ -38,4 +38,4 @@ El adaptador se despliega una sola vez en `env-retail-demo`. El presentador y
 un invitado autorizado pueden consumirlo desde directorios diferentes o
 máquinas diferentes. Cada máquina abre su **propio port-forward** y registra
 el MCP HTTP con `claude mcp add --scope user`. Consultar
-[guía técnica](execution-guide.md) para RBAC y comandos.
+[guía técnica](retail-sales-insights-runbook.md) para RBAC y comandos.

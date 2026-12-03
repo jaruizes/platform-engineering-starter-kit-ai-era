@@ -73,7 +73,7 @@ def test_command_writes_evidence_and_summary(tmp_path, capsys):
 
 
 def test_repositories_carry_the_same_gate():
-    copies = [*ROOT.glob("examples/repositories/*/.platform/supply-chain/gate.py"),
+    copies = [*ROOT.glob("demo/repositories/*/.platform/supply-chain/gate.py"),
               *ROOT.glob("platform/capabilities/golden-paths/*/skeleton/.platform/supply-chain/gate.py")]
     assert copies
     for copy in copies:

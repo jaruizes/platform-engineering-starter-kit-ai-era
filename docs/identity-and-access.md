@@ -1,6 +1,6 @@
 # Identity and access for humans and agents
 
-> **Status: increments 0, A and B are implemented.** This document describes how authentication and authorization work for people and AI agents in the starter kit. The [current state](#1-current-state) section describes the starting point before increment 0. The rest is the design of the *Identity & access* component of the *Optimize* milestone; what increments [A](#what-increment-a-built) and [B](#what-increment-b-built) built and the [implementation plan](#10-implementation-plan) say which parts are in the repository. The sample people and teams to test it with are in [users and teams](../examples/scenarios/example/demo/users-and-teams.md).
+> **Status: increments 0, A and B are implemented.** This document describes how authentication and authorization work for people and AI agents in the starter kit. The [current state](#1-current-state) section describes the starting point before increment 0. The rest is the design of the *Identity & access* component of the *Optimize* milestone; what increments [A](#what-increment-a-built) and [B](#what-increment-b-built) built and the [implementation plan](#10-implementation-plan) say which parts are in the repository. The sample people and teams to test it with are in [users and teams](../demo/users-and-teams.md).
 
 The platform answers three questions for every request, whoever sends it and through whichever channel:
 
@@ -264,7 +264,7 @@ Two choices made while building it:
 | AI Platform page | [`AiPlatformPage.tsx`](../platform/access/portal/plugins/platform/src/components/AiPlatformPage.tsx), `GET /v1/overview` | Shows the person's teams (platform-team: all), *on behalf of* for agents' requests, and *Approve* only when the platform API allows it, with the reason otherwise. The catalog card shows requested by, on behalf of (and teams) and approved by |
 | Read-only console | [`console.py`](../platform/capabilities/api/platform_api/console.py), [`05-identities.yaml`](../platform/capabilities/api/deploy/05-identities.yaml) | No approval endpoint and no typed names; its identity can only read |
 | CLI | [`platformctl`](../platform/access/cli/README.md) | `approvals`, `approve <id>`, `reject <id>` |
-| Sample organization | [`organization.yaml`](../platform/access/identity/organization.yaml), [`sync-organization.py`](../platform/access/identity/sync-organization.py) | Ten people in four teams (platform-team, checkout, payments, retail), with approvers, a person in two teams and one with none, written into the realm and the catalog from one file. Described, with a test matrix, in [users and teams](../examples/scenarios/example/demo/users-and-teams.md) |
+| Sample organization | [`organization.yaml`](../platform/access/identity/organization.yaml), [`sync-organization.py`](../platform/access/identity/sync-organization.py) | Ten people in four teams (platform-team, checkout, payments, retail), with approvers, a person in two teams and one with none, written into the realm and the catalog from one file. Described, with a test matrix, in [users and teams](../demo/users-and-teams.md) |
 
 ---
 
@@ -504,7 +504,7 @@ Where the chain is built is a boundary decision. When several subagents share on
 
 ## 9. Use cases
 
-The scenarios use the sample organization of the demo: **Ana** (`platform-team`, approver), **Marta** (`checkout`), **Carlos** (`checkout`, approver) and **Luis** (`payments`, approver). The full set, with more scenarios, is in [users and teams](../examples/scenarios/example/demo/users-and-teams.md).
+The scenarios use the sample organization of the demo: **Ana** (`platform-team`, approver), **Marta** (`checkout`), **Carlos** (`checkout`, approver) and **Luis** (`payments`, approver). The full set, with more scenarios, is in [users and teams](../demo/users-and-teams.md).
 
 | # | Scenario | Channel | Identity in the token | Result | Recorded as |
 |---|---|---|---|---|---|
@@ -599,7 +599,7 @@ Three increments, each usable on its own. **All three are implemented.**
 |---|---|---|---|
 | **0. Platform API, channel-independent** (done) | Extract the core from the MCP server package into a platform API; render code Golden Paths and create repositories without the Backstage scaffolder; move capability proposals and approvals into it; MCP server and console become adapters; Backstage templates call the API. Prerequisite for authorization in one place and for zero-UI | New `platform/capabilities/api/`, `platform/access/mcp/`, `platform/access/portal/plugins/`, Golden Path templates | 4–6 days |
 | **A. Agents with identity** (done) | Keycloak with the demo realm (local and AWS); OAuth resource server on the platform MCP server; token validation and the authorization model in the platform API (team scope on reads and writes, delete rule); `team-membership` Kyverno policy with tests; new annotations; `ci-agent` for `make demo-agent` | New `platform/access/identity/` (Keycloak deployment and realm export), `platform/capabilities/api/`, `platform/governance/policies/`, `deploy/install.sh`, `deploy/local`, `deploy/aws`, `.mcp.json` and client adapters | 6–8 days |
-| **B. People with identity** (done) | Backstage OIDC sign-in, forwarding the person's token; approval rules (role and four eyes); read-only console; catalog card and AI Platform page with *on behalf of*; documentation and demo script | `platform/access/portal/`, `platform/capabilities/api/platform_api/console.py`, `examples/scenarios/`, `README.md` | About 4 days |
+| **B. People with identity** (done) | Backstage OIDC sign-in, forwarding the person's token; approval rules (role and four eyes); read-only console; catalog card and AI Platform page with *on behalf of*; documentation and demo script | `platform/access/portal/`, `platform/capabilities/api/platform_api/console.py`, `demo/`, `README.md` | About 4 days |
 
 The estimates are for one person working with an agent, without a prototype.
 

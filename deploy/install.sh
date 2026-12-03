@@ -245,8 +245,8 @@ elif [[ "${AGENTS_MODEL_PROVIDER:-}" == bedrock ]]; then
     --from-literal=MODEL_PROVIDER=bedrock --from-literal=AWS_REGION="${AWS_REGION:-eu-west-1}" \
     --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 elif ! kubectl -n platform-agents get secret platform-agents-model >/dev/null 2>&1; then
-  echo "No ANTHROPIC_API_KEY: the platform agents are offered, but their tasks will fail until the secret"
-  echo "platform-agents-model exists (platform/capabilities/agents/README.md)."
+  echo "No ANTHROPIC_API_KEY: the platform agents are offered, but their tasks fail until there is model access"
+  echo "(the summary at the end says how)."
 fi
 deploy "$ROOT/platform/capabilities/api/deploy" platform-starter-kit/platform-api:dev "$IMAGE"
 kubectl -n platform-system set env deployment/platform-api AGENT_IMAGE="$AGENT_TAG" \
@@ -320,24 +320,6 @@ if [[ "$PORTAL" == "true" ]]; then
   kubectl -n platform-system rollout status deployment/portal --timeout=300s || diagnose portal
 fi
 
-step "Platform ready"
-cat <<MSG
-  Developer portal (Backstage):       $(public_url 7007)
-  Console (dashboard, read-only):     $(public_url 8080)
-  MCP server for agents (OAuth):      $(public_url 8081)/mcp
-  Platform API (CLI and channels):    $(public_url 8083) (platform/access/cli/platformctl.py login)
-  Identity (Keycloak, realm platform): $(public_url 8180)/realms/platform/account
-    Sample people (portal, platformctl, agents): examples/scenarios/example/demo/users-and-teams.md
-      ana (platform-team, approver), marta (checkout), carlos (checkout, approver), luis (payments, approver)...
-    Their password: $( [[ "$DEMO_PASSWORD" == demo ]] && echo demo || echo "DEMO_PASSWORD" )
-    Keycloak administrator: admin / kubectl -n platform-system get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d
-  Portal MCP server (context):        $(public_url 7007)/api/mcp-actions/v1/context
-  Git server (repositories):          $(public_url 3000) (read-only without signing in)
-  Argo CD (GitOps, read-only):        $(public_url 8082)
-  SonarQube (quality gate):             kubectl -n quality port-forward svc/sonarqube 9000:9000
-  SonarQube login:                      admin / kubectl -n platform-system get secret sonar-admin-auth -o jsonpath='{.data.password}' | base64 -d
-  Platform repository (capabilities): $(public_url 3000)/platform/platform-starter-kit
-
-  Push to the service repositories as "developer"; its password:
-    kubectl -n platform-system get secret gitea-developer -o jsonpath='{.data.password}' | base64 -d
-MSG
+# Where people and agents reach the platform: deploy/summary.sh (make info) reads it.
+kubectl -n platform-system create configmap platform-access --from-literal=baseUrl="$PUBLIC_SCHEME://$PUBLIC_HOST" \
+  --dry-run=client -o yaml | kubectl apply -f - >/dev/null

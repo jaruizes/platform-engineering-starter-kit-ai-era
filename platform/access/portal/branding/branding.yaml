@@ -39,7 +39,7 @@ app:
       # Labels of the Keycloak window.
       username: Usuario
       password: Contraseña
-      footnote: 'Demo: las personas de ejemplo están en examples/scenarios/example/demo/users-and-teams.md.'
+      footnote: 'Demo: las personas de ejemplo están en demo/users-and-teams.md.'
     # Header of the Self Service page (the list of templates): what people
     # can request; the person's teams and roles are shown under it.
     selfService:
