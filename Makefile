@@ -60,11 +60,12 @@ demo-quality: ## Demonstrate an ArchUnit violation failing and its correction pa
 demo-spring-e2e: ## Run discount-service black-box acceptance checks in an ephemeral environment
 	@examples/scenarios/quality-gated-spring/run-e2e.sh $(or $(SERVICE),discount-service) $(ENVIRONMENT)
 
-test: ## Run the unit tests of the platform API, MCP server, console and capability tools
+test: ## Run the unit tests of the platform API, MCP server, console, platform agents and capability tools
 	$(PYTHON) -m pytest -q platform/capabilities/api/tests
 	$(PYTHON) -m pytest -q platform/access/mcp/tests
 	$(PYTHON) -m pytest -q platform/capabilities/tools/tests
 	$(PYTHON) -m pytest -q platform/capabilities/quality/runtime/tests
+	PYTHONPATH=platform/capabilities/agents/runner $(PYTHON) -m pytest -q platform/capabilities/agents/runner/tests
 	PYTHONPATH=platform/capabilities/golden-paths/api-mcp-adapter/skeleton $(PYTHON) -m pytest -q platform/capabilities/golden-paths/api-mcp-adapter/skeleton/tests examples/scenarios/example/tests
 
 .PHONY: help up down aws-up aws-down demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test

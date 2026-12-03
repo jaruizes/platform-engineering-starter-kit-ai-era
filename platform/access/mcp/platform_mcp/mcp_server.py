@@ -41,7 +41,10 @@ mcp = MCPServer(
         "approval, tell the user and give them the approval id: an approver of the team other than the user decides. When you build a new service, deliver it so "
         "the user can try it: unless they say otherwise, reuse a ready environment of the team or request a "
         "small one for 8 hours. Use create_service for a Spring backend and create_angular_app for an Angular frontend, "
-        "then follow deployment with get_service_status. For an existing read-only REST API use create_api_mcp_adapter to publish an API-to-MCP adapter."
+        "then follow deployment with get_service_status. For an existing read-only REST API use create_api_mcp_adapter to publish an API-to-MCP adapter. "
+        "The platform also runs its own agents for a team's repositories (list_platform_agents): document APIs, "
+        "upgrade versions, review a pull request. Start one with run_platform_agent and follow it with "
+        "get_agent_task; their result is a pull request or a review that a person decides on."
     ),
 )
 
@@ -419,6 +422,41 @@ def delete_environment(name: str, ctx: Context | None = None) -> dict[str, Any]:
     """
     _check_name(name, "name")
     return _call(ctx, "DELETE", f"/v1/environments/{name}")
+
+
+@mcp.tool(
+    title="List platform agents",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+)
+def list_platform_agents(ctx: Context | None = None) -> list[dict[str, Any]] | dict[str, Any]:
+    """Lists the agents the platform runs for teams (API documentation, version upgrade, pull request review...),
+    with what each one does, its parameters, its output (a pull request or a review) and its guardrails."""
+    return _call(ctx, "GET", "/v1/agents")
+
+
+@mcp.tool(title="Run a platform agent")
+def run_platform_agent(agent: str, parameters: dict[str, Any], ctx: Context | None = None) -> dict[str, Any]:
+    """Asks a platform agent to work on a repository of the user's teams. It runs in the platform, for a few
+    minutes; its result is a pull request (or a review of one) that a person reviews and decides on.
+
+    Args:
+        agent: The agent's name from list_platform_agents, for example version-upgrade, api-docs or pr-review.
+        parameters: Its parameters, for example {"repository": "legacy-orders-service"} or
+            {"repository": "legacy-orders-service", "pullRequest": 3}.
+    """
+    if not NAME_PATTERN.match(agent):
+        raise ValueError("agent must be the name of a platform agent, for example version-upgrade.")
+    return _call(ctx, "POST", f"/v1/agents/{agent}/tasks", {"parameters": parameters or {}})
+
+
+@mcp.tool(
+    title="Get a platform agent task",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+)
+def get_agent_task(task: str, ctx: Context | None = None) -> dict[str, Any]:
+    """Returns the status of a platform agent's task (running, succeeded, failed) and its result: the pull request
+    or the review, with a summary and its cost. Tasks take a few minutes: check again later while it runs."""
+    return _call(ctx, "GET", f"/v1/agent-tasks/{api.quote(task, safe='')}")
 
 
 @mcp.custom_route("/healthz", methods=["GET"])

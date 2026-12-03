@@ -65,6 +65,12 @@ spec:
                 secretKeyRef:
                   name: gitea-admin
                   key: password
+            # The platform agents: the runner image (deploy/install.sh sets the
+            # tag it builds) and how the cluster gets it.
+            - name: AGENT_IMAGE
+              value: platform-starter-kit/platform-agent:dev
+            - name: AGENT_IMAGE_PULL_POLICY
+              value: Never
             # Delivery and quality status of services.
             - name: GITEA_INTERNAL_URL
               value: http://gitea.platform-system.svc:3000

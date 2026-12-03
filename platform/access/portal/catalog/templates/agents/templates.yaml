@@ -1,0 +1,157 @@
+# The platform agents (platform/capabilities/agents) in Self Service. Each form
+# is one channel of the agent, like run_platform_agent in the platform MCP
+# server and `platformctl agent run`: the platform API checks the request and
+# who asks, runs the agent in the platform and the task ends with its result.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-version-upgrade
+  title: Version upgrade agent
+  description: >-
+    Brings a repository up to date: Java, Spring Boot and libraries, with the
+    code changes they need (javax to jakarta, removed APIs). It opens a pull
+    request that the pipeline builds and a person reviews.
+  tags: [ai-agent, java, upgrade]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: Version upgrade
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          description: A service of your teams, for example legacy-orders-service.
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+              spec.type: service
+        target:
+          title: Upgrade to
+          description: Empty for the current versions of the engineering standards (Java 21, Spring Boot 3.5).
+          type: string
+  steps:
+    - id: run
+      name: The version upgrade agent works on the repository (a few minutes)
+      action: platform:agent:run
+      input:
+        agent: version-upgrade
+        parameters:
+          repository: ${{ parameters.repository }}
+          target: ${{ parameters.target }}
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: What the agent did
+        content: ${{ steps.run.output.summary }}
+      - title: Next steps
+        content: >-
+          The pipeline builds the pull request. Ask the pull request review
+          agent for a review, then a person of the team merges it.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-pr-review
+  title: Pull request review agent
+  description: >-
+    Reviews a pull request against the engineering standards and the
+    repository's own rules: bugs, security, compatibility and tests. It
+    comments on the lines; a person still approves and merges.
+  tags: [ai-agent, review]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: Pull request
+      required: [repository, pullRequest]
+      properties:
+        repository:
+          title: Repository
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+        pullRequest:
+          title: Pull request number
+          type: integer
+          minimum: 1
+        focus:
+          title: Focus
+          description: Anything to look at especially. Empty for a complete review.
+          type: string
+  steps:
+    - id: run
+      name: The review agent reads the pull request (one or two minutes)
+      action: platform:agent:run
+      input:
+        agent: pr-review
+        parameters:
+          repository: ${{ parameters.repository }}
+          pullRequest: ${{ parameters.pullRequest }}
+          focus: ${{ parameters.focus }}
+  output:
+    links:
+      - title: Review on the pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: Review
+        content: ${{ steps.run.output.summary }}
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-api-docs
+  title: API documentation agent
+  description: >-
+    Documents the APIs of a repository from its code: OpenAPI for REST,
+    AsyncAPI for events, a guide and the catalog entries, so the APIs appear
+    in the portal. It opens a pull request.
+  tags: [ai-agent, api, documentation]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: API documentation
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          description: A service of your teams, for example shipments-service.
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+        audience:
+          title: Who reads it
+          description: Empty for developers of other teams who integrate with the service.
+          type: string
+  steps:
+    - id: run
+      name: The API documentation agent reads the code (a few minutes)
+      action: platform:agent:run
+      input:
+        agent: api-docs
+        parameters:
+          repository: ${{ parameters.repository }}
+          audience: ${{ parameters.audience }}
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: What the agent documented
+        content: ${{ steps.run.output.summary }}

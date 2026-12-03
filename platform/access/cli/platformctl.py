@@ -18,6 +18,10 @@ whichever you use. You sign in once with the platform's identity provider
     platformctl.py approvals                 # agents' requests of your teams waiting for a person
     platformctl.py approve load-test-1a2b --note "Load test of the week"   # approvers only
     platformctl.py reject load-test-1a2b --note "Use a medium one"
+    platformctl.py agents                    # the platform's agents: API docs, version upgrade, PR review
+    platformctl.py agent run version-upgrade repository=legacy-orders-service
+    platformctl.py agent run pr-review repository=legacy-orders-service pullRequest=1
+    platformctl.py agent status version-upgrade-1a2b3c4d
 
 For an agent with no OAuth sign-in of its own (Codex), a token for that
 agent, on behalf of the person who signs in:
@@ -205,6 +209,16 @@ def main(argv: list[str] | None = None) -> None:
         decide = commands.add_parser(name, help=text)
         decide.add_argument("id")
         decide.add_argument("--note", default="", help="Why, recorded with the decision")
+    commands.add_parser("agents", help="List the platform agents (API docs, version upgrade, PR review...)")
+    agent = commands.add_parser("agent", help="Run a platform agent or follow its tasks")
+    agent_commands = agent.add_subparsers(dest="agent_command", required=True)
+    agent_run = agent_commands.add_parser("run", help="Run an agent on a repository of your teams")
+    agent_run.add_argument("name")
+    agent_run.add_argument("parameters", nargs="*", metavar="key=value",
+                           help="for example repository=legacy-orders-service")
+    agent_status = agent_commands.add_parser("status", help="Status and result of a task")
+    agent_status.add_argument("task")
+    agent_commands.add_parser("tasks", help="Tasks on the repositories of your teams")
     args = parser.parse_args(argv)
 
     if args.command == "login":
@@ -238,6 +252,25 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
         parameters = dict(p.split("=", 1) for p in args.parameters)
         show(call("POST", f"/v1/golden-paths/{args.golden_path}/repositories", {"parameters": parameters}))
+    elif args.command == "agents":
+        for a in call("GET", "/v1/agents"):
+            print(f"{a['name']}: {a['title']} ({a['output']}). {a['description']}")
+            for key, p in a["parameters"].items():
+                flag = "required" if p.get("required") else "optional"
+                print(f"    {key} ({flag}): {p.get('description', '')}")
+    elif args.command == "agent" and args.agent_command == "run":
+        bad = [p for p in args.parameters if "=" not in p]
+        if bad:
+            raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
+        show(call("POST", f"/v1/agents/{urllib.parse.quote(args.name)}/tasks",
+                  {"parameters": dict(p.split("=", 1) for p in args.parameters)}))
+    elif args.command == "agent" and args.agent_command == "status":
+        show(call("GET", f"/v1/agent-tasks/{urllib.parse.quote(args.task)}"))
+    elif args.command == "agent" and args.agent_command == "tasks":
+        for t in call("GET", "/v1/agent-tasks"):
+            result = t.get("result") or {}
+            link = (result.get("pullRequest") or result.get("review") or {}).get("url") or result.get("error", "")
+            print(f"{t['task']:28} {t['status']:10} {t['repository']:26} {t['requestedBy']:24} {link}")
     elif args.command == "approvals":
         listed = call("GET", "/v1/approvals" + ("" if args.all else "?status=pending"))
         if not listed:

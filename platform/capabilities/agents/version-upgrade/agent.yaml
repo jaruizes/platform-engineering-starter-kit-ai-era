@@ -1,0 +1,50 @@
+# A platform agent: work an agent does for a team, requested like any other
+# capability (portal, platform MCP server, platformctl) and run by the
+# platform in its own cluster, with its own identity and guardrails.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PlatformAgent
+metadata:
+  name: version-upgrade
+  title: Version upgrade agent
+  description: >-
+    Brings a repository up to date: Java, framework and library versions,
+    with the code changes they need (javax to jakarta, removed APIs,
+    deprecated configuration). Its result is a pull request that the
+    pipeline builds and a person reviews and merges.
+spec:
+  stage: experimental
+  owner: platform-team
+  # What the team gets back: a pull request (pull-request) or a review of
+  # one (review).
+  output: pull-request
+  parameters:
+    repository:
+      description: Repository of the platform organization to upgrade, for example legacy-orders-service.
+      required: true
+      type: repository
+    target:
+      description: >-
+        What to upgrade to, in plain words. Empty: the current supported
+        versions of the engineering standards (Java 21, Spring Boot 3.5).
+      default: The current versions of the engineering standards (Java 21, Spring Boot 3.5) and their libraries.
+  permissions:
+    # It edits files, always on a branch of its own.
+    write: true
+    # The pipeline may need the new Java version, so it may change it.
+    protectedPaths: []
+    maxChangedFiles: 60
+  model:
+    effort: high
+    maxTurns: 80
+  guardrails:
+    - id: GR-1
+      rule: Never pushes to the default branch; every change goes in a new branch and a pull request.
+    - id: GR-2
+      rule: Never merges; a person reviews the pull request, with the help of the pull request review agent.
+    - id: GR-3
+      rule: Only reads and writes files of the repository it was asked for; it has no shell, network or cluster access.
+    - id: GR-4
+      rule: Changes at most 60 files; beyond that it stops and explains what is left.
+  # Shown in the portal and to agents: the person who asked, the cost and
+  # what happens next.
+  costNote: A few minutes and about 0.5 to 2 EUR of model tokens per repository.

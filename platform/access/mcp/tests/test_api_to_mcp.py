@@ -77,3 +77,21 @@ def test_create_service_goes_through_the_platform_api(monkeypatch):
     result = mcp_server.create_service("orders", "Orders", "checkout", "orders", environment="checkout-dev", ctx=Ctx())
     assert result["status"] == "created" and result["clone"] == "git clone http://git/platform/orders.git"
     assert calls[0][3]["parameters"]["environment"] == "checkout-dev"
+
+
+def test_platform_agents_run_with_the_agents_token(monkeypatch):
+    calls = _mock_platform_api(monkeypatch)
+    mcp_server.run_platform_agent("version-upgrade", {"repository": "legacy-orders-service"}, ctx=Ctx())
+    mcp_server.get_agent_task("version-upgrade-1a2b3c4d", ctx=Ctx())
+    assert [(c[0], c[1], c[2], c[3]) for c in calls] == [
+        ("marta-claude-token", "POST", "/v1/agents/version-upgrade/tasks",
+         {"parameters": {"repository": "legacy-orders-service"}}),
+        ("marta-claude-token", "GET", "/v1/agent-tasks/version-upgrade-1a2b3c4d", None)]
+    with pytest.raises(ValueError):
+        mcp_server.run_platform_agent("../approvals", {}, ctx=Ctx())
+
+
+def test_a_refused_agent_task_says_why(monkeypatch):
+    _mock_platform_api(monkeypatch, refuse="Team scope: payments, not checkout")
+    result = mcp_server.run_platform_agent("api-docs", {"repository": "shipments-service"}, ctx=Ctx())
+    assert result["status"] == "denied" and "not checkout" in result["reason"]

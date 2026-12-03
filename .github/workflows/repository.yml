@@ -17,7 +17,7 @@ jobs:
         run: python3 deploy/check-repository.py
       - name: Install unit test dependencies
         run: |
-          pip install -e 'platform/capabilities/api[test]' -e 'platform/access/mcp[test]' -r platform/capabilities/requirements.txt
+          pip install -e 'platform/capabilities/api[test]' -e 'platform/access/mcp[test]' -e 'platform/capabilities/agents/runner[test]' -r platform/capabilities/requirements.txt
       - name: Run unit tests
         run: make test
       - name: Validate capability contracts

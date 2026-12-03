@@ -28,6 +28,11 @@
 #                               through the platform API, the MCP server and the CLI.
 #   DELIVERY=false              skips the pipelines and Argo CD.
 #   BRANDING_DIR                logos, title and texts of the portal.
+#   ANTHROPIC_API_KEY           model access of the platform agents (secret
+#                               platform-agents-model). Without it the agents
+#                               are offered but their tasks fail and say so.
+#                               On AWS, AGENTS_MODEL_PROVIDER=bedrock uses
+#                               Amazon Bedrock instead (see the agents README).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -41,6 +46,7 @@ MCP_IMAGE="${MCP_IMAGE:-platform-starter-kit/platform-mcp:dev}"
 API_IMAGE="${API_IMAGE:-platform-starter-kit/platform-api:dev}"
 PORTAL_IMAGE="${PORTAL_IMAGE:-platform-starter-kit/portal:dev}"
 RUNNER_IMAGE="${RUNNER_IMAGE:-platform-starter-kit/ci-runner:dev}"
+AGENT_IMAGE="${AGENT_IMAGE:-platform-starter-kit/platform-agent:dev}"
 PORTAL="${PORTAL:-true}"
 DELIVERY="${DELIVERY:-true}"
 ARGOCD_CHART="${ARGOCD_CHART:-argo/argo-cd}"
@@ -227,8 +233,24 @@ kubectl -n platform-system rollout restart deployment/keycloak >/dev/null
 kubectl -n platform-system rollout status deployment/keycloak --timeout=300s || diagnose keycloak
 
 step "Building and deploying the platform API (every capability, authorized) and the console"
-IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema ${API_BUILD_ARGS:-}")"
+IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema --build-context agents=$ROOT/platform/capabilities/agents ${API_BUILD_ARGS:-}")"
+# Where the platform agents run, and the runner image their tasks use.
+kubectl apply -f "$ROOT/platform/capabilities/agents/deploy/agents.yaml"
+AGENT_TAG="$(load_image "$AGENT_IMAGE" "$ROOT/platform/capabilities/agents/runner" "--build-context agents=$ROOT/platform/capabilities/agents ${AGENT_BUILD_ARGS:-}")"
+if [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+  kubectl -n platform-agents create secret generic platform-agents-model \
+    --from-literal=ANTHROPIC_API_KEY="$ANTHROPIC_API_KEY" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+elif [[ "${AGENTS_MODEL_PROVIDER:-}" == bedrock ]]; then
+  kubectl -n platform-agents create secret generic platform-agents-model \
+    --from-literal=MODEL_PROVIDER=bedrock --from-literal=AWS_REGION="${AWS_REGION:-eu-west-1}" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+elif ! kubectl -n platform-agents get secret platform-agents-model >/dev/null 2>&1; then
+  echo "No ANTHROPIC_API_KEY: the platform agents are offered, but their tasks will fail until the secret"
+  echo "platform-agents-model exists (platform/capabilities/agents/README.md)."
+fi
 deploy "$ROOT/platform/capabilities/api/deploy" platform-starter-kit/platform-api:dev "$IMAGE"
+kubectl -n platform-system set env deployment/platform-api AGENT_IMAGE="$AGENT_TAG" \
+  AGENT_IMAGE_PULL_POLICY="$( [[ -n "$IMAGE_REGISTRY" ]] && echo IfNotPresent || echo Never )" >/dev/null
 kubectl -n platform-system rollout status deployment/platform-api --timeout=180s || diagnose platform-api
 kubectl -n platform-system rollout status deployment/platform-console --timeout=180s || diagnose platform-console
 
@@ -254,6 +276,9 @@ fi
 "$ROOT/platform/capabilities/delivery/git-server/seed-platform-repo.sh"
 # The account people and agents push service changes with.
 "$ROOT/platform/capabilities/delivery/git-server/create-developer.sh"
+# The platform agents' own accounts, and the sample repositories to try them on.
+"$ROOT/platform/capabilities/agents/deploy/create-agent-accounts.sh"
+"$ROOT/platform/capabilities/delivery/git-server/seed-sample-repos.sh"
 
 if [[ "$DELIVERY" == "true" ]]; then
   step "Installing the delivery pipeline: Gitea Actions runner and service image registry"

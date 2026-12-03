@@ -40,6 +40,10 @@ From the definition, the [build-platform-capability skill](../ai/agent-tooling/s
 
 [`postgres-database/`](infrastructure/postgres-database) is the first complete example.
 
+Besides infrastructure, the platform offers **agents** that work on a team's
+repositories (version upgrade, API documentation, pull request review): see
+[`agents/`](agents).
+
 ## The checks
 
 ```bash

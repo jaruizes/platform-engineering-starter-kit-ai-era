@@ -1,0 +1,23 @@
+[project]
+name = "platform-agents"
+version = "0.1.0"
+description = "Runner of the platform agents of the Platform Engineering Starter Kit"
+requires-python = ">=3.12"
+dependencies = [
+  "anthropic==2.16.0",
+  "pyyaml==6.0.3",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+bedrock = ["anthropic[bedrock]==2.16.0"]
+
+[project.scripts]
+platform-agent = "platform_agents.run:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["platform_agents"]

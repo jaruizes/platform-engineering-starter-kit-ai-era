@@ -49,6 +49,16 @@ and guardrails; request one with `request_capability` and follow it with
 6. When the work is done, offer to delete the environment with
    `delete_environment` to free the team's budget.
 
+## The platform's own agents
+
+The platform also runs agents of its own on the repositories of the user's
+teams (`list_platform_agents`): `version-upgrade` and `api-docs` open a pull
+request, `pr-review` reviews one. Use them when the user asks for that work
+instead of doing it yourself in their checkout: `run_platform_agent`, then
+`get_agent_task` every minute or two until it succeeds or fails, and give the
+user the link and the summary. Never merge or approve what they produce: a
+person of the team decides.
+
 ## Guardrails you will meet
 
 - Agents can only get small environments on their own.

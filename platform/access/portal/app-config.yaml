@@ -22,6 +22,10 @@ app:
               filter: { spec.type: environment }
             - title: Applications and services
               filter: { spec.type: { $in: [service, website] } }
+            - title: AI agents for your repositories
+              filter: { spec.type: ai-agent }
+            - title: AI for your applications
+              filter: { spec.type: ai-capability }
             - title: Data, messaging and infrastructure
               filter:
                 $all:
@@ -183,6 +187,9 @@ catalog:
     # Service page shows where it is going. They only record the request.
     - type: file
       target: ./catalog/templates/coming-soon/templates.yaml
+    # The platform agents (platform/capabilities/agents).
+    - type: file
+      target: ./catalog/templates/agents/templates.yaml
     - type: file
       target: ./golden-paths/spring-service/template.yaml
     - type: file

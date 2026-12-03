@@ -151,3 +151,148 @@ spec:
         content: >-
           The search index is not a platform capability yet. Your request
           has been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-tests
+  title: Test agent
+  description: >-
+    Coming soon. Writes the tests a change is missing (unit, contract and integration), with test data, and runs them in an ephemeral environment before it opens a pull request.
+  tags: [coming-soon, ai-agent, testing]
+spec:
+  owner: platform-team
+  type: ai-agent
+  parameters:
+    - title: Test agent
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          type: string
+          description: A service of your teams, for example orders-service.
+        scope:
+          title: What to test
+          type: string
+          description: A pull request number, a package or empty for the whole service.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Test agent requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The test agent is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-devops
+  title: DevOps agent
+  description: >-
+    Coming soon. Diagnoses failed pipelines, deployments and pods of your environments, explains the cause and proposes the fix as a pull request. It never changes production without an approval.
+  tags: [coming-soon, ai-agent, operations]
+spec:
+  owner: platform-team
+  type: ai-agent
+  parameters:
+    - title: DevOps agent
+      required: [environment]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        service:
+          title: Service
+          type: string
+          description: Empty to look at the whole environment.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'DevOps agent requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The DevOps agent is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: ai-gateway
+  title: AI gateway access
+  description: >-
+    Coming soon. Access to models for your application through the platform's AI gateway: one key per team and environment, a daily budget, the cost of every request and the guardrails of the organization.
+  tags: [coming-soon, ai, llm, finops]
+spec:
+  owner: platform-team
+  type: ai-capability
+  parameters:
+    - title: AI gateway access
+      required: [environment]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        dailyBudgetEur:
+          title: Daily budget (EUR)
+          type: integer
+          default: 10
+          enum: [5, 10, 50]
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'AI gateway access requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The AI gateway is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.
+---
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: knowledge-base
+  title: Knowledge base
+  description: >-
+    Coming soon. A searchable knowledge base for your application or your agents (retrieval-augmented generation): it indexes the documents you give it and answers with the passages it used.
+  tags: [coming-soon, ai, rag, search]
+spec:
+  owner: platform-team
+  type: ai-capability
+  parameters:
+    - title: Knowledge base
+      required: [environment, sources]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        sources:
+          title: Sources
+          type: string
+          description: Repositories or folders to index, comma-separated.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Knowledge base requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The knowledge base is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.

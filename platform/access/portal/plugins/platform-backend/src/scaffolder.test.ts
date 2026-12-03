@@ -21,3 +21,55 @@ describe('personToken', () => {
     ).rejects.toThrow(/AI agents use the platform MCP server/);
   });
 });
+
+describe('platform:agent:run', () => {
+  const { createAgentRunAction } = require('./scaffolder');
+
+  function context(input: Record<string, unknown>) {
+    const outputs: Record<string, unknown> = {};
+    return {
+      outputs,
+      ctx: {
+        ...signedIn('user'),
+        input,
+        secrets: { [TOKEN_SECRET]: 'martas-token' },
+        logger: { info: jest.fn(), warn: jest.fn() },
+        output: (key: string, value: unknown) => {
+          outputs[key] = value;
+        },
+      } as any,
+    };
+  }
+
+  it('runs the agent as the person and waits for its pull request', async () => {
+    const api = {
+      runAgent: jest.fn(async () => ({ status: 'accepted', task: 'version-upgrade-1', repository: 'legacy-orders-service' })),
+      agentTask: jest
+        .fn()
+        .mockResolvedValueOnce({ status: 'running', task: 'version-upgrade-1' })
+        .mockResolvedValueOnce({
+          status: 'succeeded',
+          task: 'version-upgrade-1',
+          result: { status: 'succeeded', output: 'pull-request', summary: 'Spring Boot 3.5',
+                    pullRequest: { number: 1, url: 'http://localhost:3000/platform/legacy-orders-service/pulls/1' } },
+        }),
+    };
+    const { ctx, outputs } = context({
+      agent: 'version-upgrade',
+      parameters: { repository: 'component:default/legacy-orders-service', target: '' },
+    });
+    await createAgentRunAction(api, { pollMs: 0, maxWaitMs: 1000 }).handler(ctx);
+    expect(api.runAgent).toHaveBeenCalledWith('martas-token', 'version-upgrade', { repository: 'legacy-orders-service' });
+    expect(outputs).toMatchObject({ task: 'version-upgrade-1', status: 'succeeded', summary: 'Spring Boot 3.5' });
+    expect(outputs.url).toMatch(/pulls\/1$/);
+  });
+
+  it('fails the task with the reason the agent gave', async () => {
+    const api = {
+      runAgent: jest.fn(async () => ({ status: 'accepted', task: 'api-docs-1', repository: 'x' })),
+      agentTask: jest.fn(async () => ({ status: 'failed', task: 'api-docs-1', result: { status: 'failed', error: 'No model access' } })),
+    };
+    const { ctx } = context({ agent: 'api-docs', parameters: { repository: 'x' } });
+    await expect(createAgentRunAction(api, { pollMs: 0, maxWaitMs: 1000 }).handler(ctx)).rejects.toThrow(/No model access/);
+  });
+});

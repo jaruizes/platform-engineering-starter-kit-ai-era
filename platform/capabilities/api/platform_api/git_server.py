@@ -125,6 +125,21 @@ class GitServer:
             output = (result.stderr or result.stdout).replace(self.password, "***")
             raise GitServerError(f"git {args[0]} failed: {output.strip()[:300]}")
 
+    # --- Platform agents -------------------------------------------------------
+
+    def repository_team(self, name: str) -> tuple[bool, str | None]:
+        """Whether the repository exists and the team that owns it (spec.owner of its
+        catalog-info.yaml), which decides who may run agents on it."""
+        repo = f"/repos/{self.owner}/{quote(name)}"
+        info = self._request("GET", repo)
+        if info is None:
+            return False, None
+        branch = info.get("default_branch") or "main"
+        found = self._request("GET", f"{repo}/contents/catalog-info.yaml?ref={quote(branch)}")
+        if not found or not found.get("content"):
+            return True, None
+        return True, owner_team(base64.b64decode(found["content"]).decode(errors="replace"))
+
     # --- Capability proposals --------------------------------------------------
 
     def propose_file(self, repository: str, path: str, content: str, title: str, body: str,
@@ -146,6 +161,21 @@ class GitServer:
         self._request("PUT" if "sha" in payload else "POST", f"{repo}/contents/{quote(path)}", payload)
         pull = self._request("POST", f"{repo}/pulls", {"head": branch, "base": "main", "title": title, "body": body})
         return {"number": pull["number"], "url": pull["html_url"], "title": pull["title"]}
+
+
+def owner_team(catalog_info: str) -> str | None:
+    """The owner team of the first Component of a catalog-info.yaml (group:default/checkout -> checkout)."""
+    import yaml
+
+    try:
+        documents = [d for d in yaml.safe_load_all(catalog_info) if isinstance(d, dict)]
+    except yaml.YAMLError:
+        return None
+    for document in sorted(documents, key=lambda d: d.get("kind") != "Component"):
+        owner = (document.get("spec") or {}).get("owner")
+        if isinstance(owner, str) and owner:
+            return owner.split("/")[-1].split(":")[-1]
+    return None
 
 
 def base36(number: int) -> str:

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from platform_api import golden_paths
+from platform_api import agents, golden_paths
 from platform_api.golden_paths import RenderedFile
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -36,6 +36,13 @@ class FakeGit:
             raise RepositoryExists(f"The repository platform/{name} already exists.")
         self.repositories[name] = (description, files, message)
         return self.repository_url(name)
+
+    # Repositories of the Git server and their owner team (catalog-info.yaml).
+    teams = {"legacy-orders-service": "checkout", "shipments-service": "checkout", "billing": "payments",
+             "no-catalog": None}
+
+    def repository_team(self, name):
+        return (name in self.teams, self.teams.get(name))
 
     def propose_file(self, repository, path, content, title, body, author):
         self.proposals.append(dict(repository=repository, path=path, content=content, title=title,
@@ -92,7 +99,7 @@ class FakeCluster:
             "agent-env": environment("agent-env", "checkout", "claude-code", "agent", on_behalf_of="marta"),
             "payments-dev": environment("payments-dev", "payments", "luis"),
         }
-        self.created, self.deleted, self.approvals = [], [], {}
+        self.created, self.deleted, self.approvals, self.jobs = [], [], {}, {}
         self.services = [
             {"metadata": {"name": "orders-service", "namespace": "env-checkout-dev", "annotations": {}}, "spec": {}},
             {"metadata": {"name": "billing", "namespace": "env-payments-dev", "annotations": {}}, "spec": {}},
@@ -160,6 +167,17 @@ class FakeCluster:
     def list_capabilities(self):
         return [POSTGRES]
 
+    jobs: dict
+
+    def create_agent_job(self, manifest):
+        self.jobs[manifest["metadata"]["name"]] = (manifest, None)
+
+    def get_agent_job(self, name):
+        return self.jobs.get(name)
+
+    def list_agent_jobs(self):
+        return list(self.jobs.values())
+
     def find_capability(self, capability):
         return POSTGRES if capability.lower() in ("postgresdatabase", "postgres-database") else None
 
@@ -198,6 +216,7 @@ def platform(catalog):
         quality=FakeQuality(),
         wait_seconds=0,
         sleep=lambda _: None,
+        agents=agents.catalog(),
     )
 
 

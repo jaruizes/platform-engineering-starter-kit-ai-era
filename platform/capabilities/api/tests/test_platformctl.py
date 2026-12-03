@@ -105,3 +105,14 @@ def test_login_uses_pkce_in_the_device_flow(monkeypatch):
     expected = base64.urlsafe_b64encode(hashlib.sha256(token["code_verifier"].encode()).digest()).rstrip(b"=").decode()
     assert device["code_challenge"] == expected
     assert saved == ["platformctl"]
+
+
+def test_agent_run_sends_the_parameters(monkeypatch, capsys):
+    sent = []
+    monkeypatch.setattr(platformctl, "call", lambda method, path, body=None: sent.append((method, path, body))
+                        or {"status": "accepted", "task": "pr-review-1"})
+    platformctl.main(["agent", "run", "pr-review", "repository=legacy-orders-service", "pullRequest=1"])
+    platformctl.main(["agent", "status", "pr-review-1"])
+    assert sent == [("POST", "/v1/agents/pr-review/tasks",
+                     {"parameters": {"repository": "legacy-orders-service", "pullRequest": "1"}}),
+                    ("GET", "/v1/agent-tasks/pr-review-1", None)]

@@ -1,0 +1,21 @@
+# Builds and tests every push and pull request on the platform runner.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build:
+    runs-on: platform
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find . -mindepth 1 -delete
+          git clone -q "http://pipeline:${TOKEN}@${{ vars.PLATFORM_GIT_HOST }}/${GITHUB_REPOSITORY}.git" .
+          # Pull requests: their heads too, so the commit under test is there.
+          git fetch -q origin '+refs/pull/*/head:refs/remotes/origin/pull/*' || true
+          git checkout -q "$GITHUB_SHA"
+      - name: Build and test
+        run: ./mvnw -B -ntp verify

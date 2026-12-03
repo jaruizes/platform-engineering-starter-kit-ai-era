@@ -18,6 +18,10 @@
     GET    /v1/approvals/{id}
     POST   /v1/approvals/{id}/decision                  {"decision": "approve"|"reject", "note"}
     GET    /v1/overview                                 the AI Platform page, for your teams
+    GET    /v1/agents                                   platform agents: what they do, parameters, guardrails
+    POST   /v1/agents/{name}/tasks                      {"parameters": {"repository": ..., ...}}
+    GET    /v1/agent-tasks[?agent=]                     tasks of your teams' repositories
+    GET    /v1/agent-tasks/{task}                       status and result: pull request or review
 
 Every request carries a Keycloak access token (Authorization: Bearer). The
 platform API validates it, builds the identity (identity.py) and authorizes
@@ -36,7 +40,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 from starlette.routing import Route
 
-from . import golden_paths, kube, proposals
+from . import agents, golden_paths, kube, proposals
 from .git_server import GitServer, GitServerError, RepositoryExists
 from .identity import Authenticator, TokenVerifier, Unauthenticated
 from .service import Conflict, Forbidden, NotFound, Platform
@@ -55,6 +59,7 @@ def default_platform() -> Platform:
         delivery=delivery,
         quality=quality,
         four_eyes=four_eyes,
+        agents=agents.catalog(),
     )
 
 
@@ -170,6 +175,19 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
     async def overview(_: Request, who) -> Any:
         return await call(platform.overview, who)
 
+    async def list_agents(_: Request, __) -> Any:
+        return platform.list_agents()
+
+    async def run_agent(request: Request, who) -> Any:
+        data = await body(request)
+        return await call(platform.run_agent, who, request.path_params["name"], data.get("parameters") or {})
+
+    async def list_agent_tasks(request: Request, who) -> Any:
+        return await call(platform.list_agent_tasks, who, request.query_params.get("agent") or None)
+
+    async def get_agent_task(request: Request, who) -> Any:
+        return await call(platform.get_agent_task, who, request.path_params["task"])
+
     async def healthz(_: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
@@ -192,6 +210,10 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
         Route("/v1/approvals/{id}", handle(get_approval), methods=["GET"]),
         Route("/v1/approvals/{id}/decision", handle(decide_approval), methods=["POST"]),
         Route("/v1/overview", handle(overview), methods=["GET"]),
+        Route("/v1/agents", handle(list_agents), methods=["GET"]),
+        Route("/v1/agents/{name}/tasks", handle(run_agent, 201), methods=["POST"]),
+        Route("/v1/agent-tasks", handle(list_agent_tasks), methods=["GET"]),
+        Route("/v1/agent-tasks/{task}", handle(get_agent_task), methods=["GET"]),
         Route("/healthz", healthz),
     ])
 

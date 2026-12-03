@@ -15,6 +15,7 @@ from types import ModuleType
 from typing import Any, Callable
 
 from . import authorization as authz
+from . import agents as platform_agents
 from . import golden_paths, proposals
 from .authorization import Forbidden
 from .git_server import GitServer, GitServerError
@@ -24,6 +25,7 @@ Recorder = Callable[..., None]
 
 PLATFORM_REPOSITORY = "platform-starter-kit"
 NAME = re.compile(r"^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$")
+TASK = re.compile(r"^[a-z0-9][-a-z0-9]{0,62}$")
 
 __all__ = ["Conflict", "Forbidden", "NotFound", "Platform"]
 
@@ -54,6 +56,7 @@ class Platform:
     wait_seconds: float = 60
     sleep: Callable[[float], None] = field(default=time.sleep)
     four_eyes: bool = True              # nobody decides on a request made on their own behalf
+    agents: dict[str, platform_agents.PlatformAgent] = field(default_factory=dict)
 
     def _record(self, identity: Identity, action: str, message: str, subject: str, kind: str = "Environment",
                 warning: bool = False) -> None:
@@ -80,8 +83,8 @@ class Platform:
         return [path.describe() for path in self.catalog.values()]
 
     def list_offering(self) -> list[dict[str, Any]]:
-        """Everything the platform offers: Golden Paths and capabilities (for agents)."""
-        return self.cluster.GOLDEN_PATHS + self.cluster.list_capabilities()
+        """Everything the platform offers: Golden Paths, capabilities and platform agents (for agents)."""
+        return self.cluster.GOLDEN_PATHS + self.cluster.list_capabilities() + self.list_agents()
 
     # --- Environments -----------------------------------------------------------
 
@@ -451,3 +454,55 @@ class Platform:
             "pullRequestNumber": pull["number"],
             "entityRef": f"resource:default/{name}.pr-{pull['number']}",
         }
+
+    # --- Platform agents ---------------------------------------------------------------
+
+    def list_agents(self) -> list[dict[str, Any]]:
+        """The agents the platform runs for teams: what they do, their parameters and guardrails."""
+        return [agent.describe() for agent in self.agents.values()]
+
+    def run_agent(self, identity: Identity, name: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        """Starts a task of a platform agent on a repository of one of your teams."""
+        agent = self.agents.get(name)
+        if agent is None:
+            raise golden_paths.InvalidRequest(
+                f"There is no platform agent '{name}'. Available: {', '.join(sorted(self.agents)) or 'none'}.")
+        values = agent.check(parameters or {})
+        repository = values["repository"]
+        exists, team = self.git.repository_team(repository)
+        if not exists:
+            raise NotFound(f"There is no repository '{repository}' in the Git server.")
+        try:
+            authz.require_team(identity, team, f"run the {agent.title} on {repository}")
+        except Forbidden as denied:
+            self._deny(identity, denied, f"asked the {agent.title} to work on {repository}", repository,
+                       "PlatformAgent")
+            raise
+        task_id = platform_agents.new_task_id()
+        manifest = platform_agents.job_manifest(agent, task_id, values, team, identity)
+        self.cluster.create_agent_job(manifest)
+        task = manifest["metadata"]["name"]
+        self._record(identity, "AgentTaskStarted",
+                     f"{identity.display} asked the {agent.title} to work on {repository} (task {task})",
+                     repository, "PlatformAgent")
+        result = "a pull request" if agent.output == "pull-request" else "a review on the pull request"
+        return {
+            "status": "accepted", "task": task, "agent": name, "repository": repository, "team": team,
+            "next_step": f"The agent works for a few minutes and its result is {result}. Follow it with "
+                         f"get_agent_task('{task}') (or GET /v1/agent-tasks/{task}).",
+        }
+
+    def get_agent_task(self, identity: Identity, task: str) -> dict[str, Any]:
+        if not isinstance(task, str) or not TASK.match(task):
+            raise golden_paths.InvalidRequest("task must be a task id such as version-upgrade-1a2b3c4d.")
+        found = self.cluster.get_agent_job(task)
+        if found is None:
+            raise NotFound(f"There is no agent task '{task}'.")
+        summary = platform_agents.summarize(*found)
+        authz.require_read(identity, summary["team"], f"agent task {task}")
+        return summary
+
+    def list_agent_tasks(self, identity: Identity, agent: str | None = None) -> list[dict[str, Any]]:
+        tasks = [platform_agents.summarize(job, result) for job, result in self.cluster.list_agent_jobs()]
+        tasks = [t for t in tasks if authz.can_read(identity, t["team"]) and (agent is None or t["agent"] == agent)]
+        return sorted(tasks, key=lambda t: t.get("startedAt") or "", reverse=True)

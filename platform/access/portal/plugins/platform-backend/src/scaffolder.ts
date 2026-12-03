@@ -3,7 +3,7 @@ import {
   createTemplateAction,
   scaffolderActionsExtensionPoint,
 } from '@backstage/plugin-scaffolder-node';
-import { PlatformApiClient, PlatformApiError, type RequestResult } from './platformApi';
+import { PlatformApiClient, PlatformApiError, type AgentTask, type RequestResult } from './platformApi';
 
 const NAME = /^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$/;
 
@@ -253,6 +253,76 @@ export function createCapabilityProposalAction(api: PlatformApiClient) {
   });
 }
 
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Runs a platform agent (API documentation, version upgrade, pull request
+ * review) on a repository, on behalf of the signed-in person, and waits for
+ * its result: the pull request or the review is the output of the task.
+ */
+export function createAgentRunAction(api: PlatformApiClient, options = { pollMs: 10_000, maxWaitMs: 25 * 60_000 }) {
+  return createTemplateAction({
+    id: 'platform:agent:run',
+    description: 'Runs a platform agent on a repository of your teams and waits for its pull request or review.',
+    schema: {
+      input: {
+        agent: z => z.string().regex(NAME).describe('Platform agent, for example version-upgrade'),
+        parameters: z => z.record(z.any()).default({}).describe('Parameters of the agent'),
+      },
+      output: {
+        task: z => z.string(),
+        status: z => z.string(),
+        url: z => z.string().optional(),
+        summary: z => z.string().optional(),
+      },
+    },
+    async handler(ctx) {
+      const token = await personToken(ctx);
+      const parameters = Object.fromEntries(
+        Object.entries(ctx.input.parameters)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          // Pickers return refs (component:default/x): the agent wants the name.
+          .map(([k, v]) => [k, typeof v === 'string' && v.includes(':') ? v.split('/').pop() : v]),
+      );
+      let task: AgentTask;
+      try {
+        task = await api.runAgent(token, ctx.input.agent, parameters);
+      } catch (error) {
+        friendly(error, `start the ${ctx.input.agent} agent`);
+      }
+      ctx.logger.info(`The ${ctx.input.agent} agent is working on ${task.repository} (task ${task.task}).`);
+      ctx.output('task', task.task);
+      const deadline = Date.now() + options.maxWaitMs;
+      let current: AgentTask = task;
+      while (current.status !== 'succeeded' && current.status !== 'failed' && Date.now() < deadline) {
+        await sleep(options.pollMs);
+        try {
+          current = await api.agentTask(token, task.task);
+        } catch (error) {
+          ctx.logger.warn(`Could not read the task yet: ${(error as Error).message}`);
+        }
+      }
+      ctx.output('status', current.status);
+      const result = current.result ?? { status: current.status };
+      if (current.status === 'failed') {
+        throw new Error(`The agent could not finish: ${result.error ?? 'see the task in the AI Platform page'}`);
+      }
+      if (current.status !== 'succeeded') {
+        ctx.logger.info(`Still working; follow it with platformctl agent status ${task.task}.`);
+        return;
+      }
+      const url = result.pullRequest?.url ?? result.review?.url;
+      if (url) ctx.output('url', url);
+      if (result.summary) ctx.output('summary', result.summary);
+      ctx.logger.info(
+        result.output === 'no-changes'
+          ? 'The agent found nothing to change.'
+          : `Done: ${url} (about ${result.usage?.estimatedCostUsd ?? '?'} USD of model tokens).`,
+      );
+    },
+  });
+}
+
 export const scaffolderModulePlatform = createBackendModule({
   pluginId: 'scaffolder',
   moduleId: 'platform-golden-paths',
@@ -269,6 +339,7 @@ export const scaffolderModulePlatform = createBackendModule({
           createCapabilityRequestAction(api),
           createGoldenPathAction(api),
           createCapabilityProposalAction(api),
+          createAgentRunAction(api),
         );
       },
     });

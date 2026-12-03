@@ -611,3 +611,49 @@ def compute_metrics(
         "agent_daily_cost_eur": round(sum(e["estimated_daily_cost_eur"] for e in by_agent), 2),
         "cost_by_team": dict(sorted(cost_by_team.items())),
     }
+
+
+# --- Platform agents: one Job per task ------------------------------------------------------
+
+AGENTS_NAMESPACE = os.environ.get("AGENTS_NAMESPACE", "platform-agents")
+AGENT_TASK_SELECTOR = f"{PREFIX}/agent-task=true"
+
+
+def create_agent_job(manifest: dict[str, Any]) -> None:
+    client.BatchV1Api().create_namespaced_job(AGENTS_NAMESPACE, manifest)
+
+
+def _task_result(job_name: str) -> dict[str, Any] | None:
+    """The result the runner wrote in its termination message, once it ended."""
+    pods = _core().list_namespaced_pod(AGENTS_NAMESPACE, label_selector=f"job-name={job_name}").items
+    for pod in pods:
+        for status in pod.status.container_statuses or []:
+            terminated = status.state.terminated if status.state else None
+            if terminated and terminated.message:
+                try:
+                    return json.loads(terminated.message)
+                except ValueError:
+                    return {"status": "failed", "error": terminated.message[:300]}
+    return None
+
+
+def get_agent_job(name: str) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
+    try:
+        job = client.BatchV1Api().read_namespaced_job(name, AGENTS_NAMESPACE)
+    except ApiException as err:
+        if err.status == 404:
+            return None
+        raise
+    data = client.ApiClient().sanitize_for_serialization(job)
+    finished = (data.get("status") or {}).get("succeeded") or (data.get("status") or {}).get("failed")
+    return data, _task_result(name) if finished else None
+
+
+def list_agent_jobs() -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
+    jobs = client.BatchV1Api().list_namespaced_job(AGENTS_NAMESPACE, label_selector=AGENT_TASK_SELECTOR).items
+    result = []
+    for job in jobs:
+        data = client.ApiClient().sanitize_for_serialization(job)
+        finished = (data.get("status") or {}).get("succeeded") or (data.get("status") or {}).get("failed")
+        result.append((data, _task_result(data["metadata"]["name"]) if finished else None))
+    return result

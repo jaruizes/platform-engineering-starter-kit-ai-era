@@ -33,7 +33,10 @@ if kubectl -n platform-system get deployment gitea >/dev/null 2>&1; then
   done
   echo "Starting the platform repository again (no proposed capabilities)..."
   "$(dirname "$0")/../../platform/capabilities/delivery/git-server/seed-platform-repo.sh" --reset >/dev/null
+  echo "Starting the sample repositories of the platform agents again (no agent pull requests)..."
+  "$(dirname "$0")/../../platform/capabilities/delivery/git-server/seed-sample-repos.sh" --reset >/dev/null
 fi
+kubectl -n platform-agents delete jobs -l platform.starterkit.dev/agent-task=true --ignore-not-found >/dev/null 2>&1 || true
 
 echo "Waiting for environments to be gone..."
 for _ in $(seq 1 90); do

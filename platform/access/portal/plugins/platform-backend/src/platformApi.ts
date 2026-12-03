@@ -34,6 +34,26 @@ export type RequestResult = {
   [key: string]: unknown;
 };
 
+/** A task of a platform agent and, once it ended, its result (a pull request or a review). */
+export type AgentTask = {
+  status: 'accepted' | 'running' | 'succeeded' | 'failed' | string;
+  task: string;
+  agent: string;
+  repository: string;
+  next_step?: string;
+  result?: {
+    status: string;
+    output?: 'pull-request' | 'review' | 'no-changes' | string;
+    pullRequest?: { number: number; url: string };
+    review?: { url: string };
+    verdict?: string;
+    title?: string;
+    summary?: string;
+    error?: string;
+    usage?: { estimatedCostUsd?: number; inputTokens?: number; outputTokens?: number };
+  };
+};
+
 export class PlatformApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -117,6 +137,15 @@ export class PlatformApiClient {
       token,
       request,
     );
+  }
+
+  /** Starts a task of a platform agent on a repository of the person's teams. */
+  runAgent(token: string, agent: string, parameters: Record<string, unknown>) {
+    return this.call<AgentTask>('POST', `/v1/agents/${encodeURIComponent(agent)}/tasks`, token, { parameters });
+  }
+
+  agentTask(token: string, task: string) {
+    return this.call<AgentTask>('GET', `/v1/agent-tasks/${encodeURIComponent(task)}`, token);
   }
 
   /** The AI Platform page: what the platform is doing, for the person's teams. */

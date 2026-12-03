@@ -1,0 +1,43 @@
+# A platform agent: see ../README.md.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PlatformAgent
+metadata:
+  name: pr-review
+  title: Pull request review agent
+  description: >-
+    Reviews a pull request against the engineering standards and the
+    repository's own rules: correctness, security, compatibility, tests and
+    whether the description matches the change. Its result is a review on the
+    pull request, with comments on the lines; a person still approves and merges.
+spec:
+  stage: experimental
+  owner: platform-team
+  output: review
+  parameters:
+    repository:
+      description: Repository of the platform organization, for example legacy-orders-service.
+      required: true
+      type: repository
+    pullRequest:
+      description: Number of the pull request to review.
+      required: true
+      type: integer
+    focus:
+      description: What to look at especially, in plain words. Empty for a complete review.
+      default: ""
+  permissions:
+    # Reads the repository at the head of the pull request; writes nothing.
+    write: false
+    protectedPaths: []
+    maxChangedFiles: 0
+  model:
+    effort: high
+    maxTurns: 50
+  guardrails:
+    - id: GR-1
+      rule: Never approves or merges; it comments or requests changes, and a person decides.
+    - id: GR-2
+      rule: Never changes the repository; its only output is the review.
+    - id: GR-3
+      rule: Only reads files of the repository it was asked for; it has no shell, network or cluster access.
+  costNote: One or two minutes and about 0.2 to 1 EUR of model tokens per pull request.
