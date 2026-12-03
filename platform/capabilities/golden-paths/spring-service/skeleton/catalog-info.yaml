@@ -10,6 +10,8 @@ metadata:
   annotations:
     platform.starterkit.dev/requested-by: ${{ values.requestedBy }}
     platform.starterkit.dev/template: spring-service
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
   tags: [java, spring-boot]
   links:
     - url: http://localhost:7007/docs/default/component/engineering-standards/backend-spring-v2/architecture-rules/

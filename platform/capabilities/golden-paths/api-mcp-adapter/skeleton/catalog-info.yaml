@@ -5,6 +5,8 @@ metadata:
   description: ${{ values.description }}
   annotations:
     backstage.io/source-location: url:http://localhost:3000/platform/${{ values.name }}
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
   tags: [mcp, zero-ui, adapter]
 spec:
   type: service

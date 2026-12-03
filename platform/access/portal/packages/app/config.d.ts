@@ -70,6 +70,22 @@ export interface Config {
         /** @visibility frontend */
         subtitle?: string;
       };
+      /**
+       * The Docs page: cross-cutting documentation (platform and standards)
+       * and each service's own, with what makes an entity cross-cutting.
+       * @deepVisibility frontend
+       */
+      docs?: {
+        platform?: {
+          title?: string;
+          subtitle?: string;
+          empty?: string;
+          kinds?: string[];
+          types?: string[];
+          tags?: string[];
+        };
+        services?: { title?: string; subtitle?: string; empty?: string };
+      };
       /** The page shown before signing in. */
       signIn?: {
         /** Greeting. @visibility frontend */

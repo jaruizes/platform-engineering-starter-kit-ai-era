@@ -470,7 +470,7 @@ def run_platform_agent(agent: str, parameters: dict[str, Any], ctx: Context | No
     minutes; its result is a pull request (or a review of one) that a person reviews and decides on.
 
     Args:
-        agent: The agent's name from list_platform_agents, for example version-upgrade, api-docs or pr-review.
+        agent: The agent's name from list_platform_agents, for example version-upgrade, api-docs, service-docs or pr-review.
         parameters: Its parameters, for example {"repository": "legacy-orders-service"} or
             {"repository": "legacy-orders-service", "pullRequest": 3}.
     """

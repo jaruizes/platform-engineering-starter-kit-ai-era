@@ -2,13 +2,13 @@
 
 > **Este documento es un runbook del presentador.** Los prompts son ejemplos; lo interesante es ver cómo la persona, o su agente, pide el trabajo a la plataforma y cómo la plataforma lo ejecuta con su propia identidad, sus guardrails y una salida que decide una persona: una pull request o una revisión.
 
-La demo enseña cuatro capacidades de IA de la plataforma sobre los repositorios de ejemplo que `make up` publica en Gitea:
+La demo enseña cinco capacidades de IA de la plataforma sobre los repositorios de ejemplo que `make up` publica en Gitea:
 
 | Acto | Qué se ve | Repositorio | Salida | Duración |
 |---|---|---|---|---|
 | 1 | Modernizar un servicio heredado (Java 11, Spring Boot 2.7 → Java 21, Spring Boot 3.5) | `legacy-orders-service` | Pull request | 10 min |
 | 2 | Revisar esa pull request contra los estándares | `legacy-orders-service` | Revisión con comentarios | 5 min |
-| 3 | Documentar las APIs REST y de eventos a partir del código | `shipments-service` | Pull request | 5 min |
+| 3 | Documentar las APIs REST y de eventos a partir del código, y la documentación del servicio en el portal | `shipments-service`, `notifications-service` | Pull requests y la pestaña Docs | 10 min |
 | 4 | SBOM y vulnerabilidades: qué lleva cada servicio, quién usa una librería, remediación y revisión de seguridad (OWASP) | `notifications-service` | Evidencia, pull request y revisión | 15 min |
 
 Los actos son independientes: se pueden hacer en otro orden o solo algunos. El acto 4 es el que responde a lo que preguntan los clientes sobre SBOM, vulnerabilidades y OWASP.
@@ -97,7 +97,9 @@ O en el portal: *Pull request review agent*, o con el agente: *«Ahora pide al a
 - El agente de revisión **nunca aprueba**: solo comenta o pide cambios (su cuenta ni siquiera puede escribir código). Quien aprueba y fusiona es carlos.
 - Un agente revisa el trabajo de otro agente, y una persona decide sobre ambos.
 
-## 3. Acto 3 — Documentar las APIs
+## 3. Acto 3 — Documentar las APIs y el servicio
+
+### 3.1. Contratos de API
 
 `shipments-service` (Spring Boot 3.5) tiene una API REST de envíos y eventos Kafka (publica `shipments.shipment-created.v1` y `shipments.shipment-status-changed.v1`, consume `orders.order-paid.v1`), y ninguna documentación.
 
@@ -109,6 +111,25 @@ platform/access/cli/platformctl.py agent run api-docs repository=shipments-servi
 
 - Pull request con `docs/api/openapi.yaml` (OpenAPI 3.1), `docs/api/asyncapi.yaml` (AsyncAPI 3.0), una guía (`docs/index.md`) y las entidades `API` en `catalog-info.yaml`. Al fusionarla, las APIs aparecen en el catálogo del portal.
 - El agente no puede tocar el código, el build ni el pipeline: si ve algo incoherente, lo cuenta en el resumen en vez de cambiarlo.
+
+### 3.2. La documentación del servicio en el portal
+
+Abrir **Docs** en el portal: arriba, **Platform and standards** (los estándares de ingeniería y las capacidades, lo que aplica a todos los equipos); abajo, **Service documentation** (la de cada repositorio). `notifications-service` no aparece abajo, y en su ficha la pestaña Docs dice que no tiene documentación.
+
+~~~bash
+platform/access/cli/platformctl.py agent run service-docs repository=notifications-service
+~~~
+
+O desde Self Service, **Service documentation agent**.
+
+**Qué observar:**
+
+- Pull request con `mkdocs.yml`, `docs/index.md`, `architecture.md`, `configuration.md`, `operations.md` y `dependencies.md`, y la anotación `backstage.io/techdocs-ref: dir:.` en `catalog-info.yaml`.
+- El servicio no tenía la etiqueta de arquitectura (`platform.starterkit.dev/architecture`): el agente la deduce de cómo está organizado el código, la añade y dice en el resumen que es una deducción, para que el equipo la confirme.
+- `architecture.md` **enlaza** a la arquitectura de los estándares en el portal en lugar de copiarla, y cuenta solo en qué se aparta este servicio. Ese es el criterio: lo transversal vive una vez, en Platform and standards; cada repositorio documenta lo suyo.
+- El agente no puede tocar el código, el pipeline ni `docs/api/` (eso es del agente de APIs).
+- Al fusionar la PR, en menos de un minuto el servicio aparece en **Service documentation** y su pestaña Docs muestra el sitio. El portal lo construye con MkDocs la primera vez que alguien lo abre (unos segundos).
+- Los servicios nuevos ya nacen con esa documentación: los Golden Paths crean `mkdocs.yml`, `docs/` y la anotación.
 
 ## 4. Acto 4 — Cadena de suministro: SBOM, vulnerabilidades y OWASP
 
@@ -191,6 +212,7 @@ Esperable: `get_supply_chain_status` o `find_component`, `run_platform_agent` (`
 | El paso de escaneo falla al descargar la base de datos | El runner no sale a internet (ghcr.io / mirror.gcr.io) | Revisar la red del runner; precalentar antes de la demo |
 | `trivy: command not found` en el pipeline | Runner con la imagen anterior | Reconstruir la imagen del runner |
 | La pull request de actualización no compila | Cambio mayor que necesita otra pasada | Enseñarlo como propuesta; pedir otra tarea o corregir a mano |
+| La pestaña Docs de un servicio dice que no hay documentación o falla al construir | El repositorio no tiene la anotación o su `mkdocs.yml` no es válido; o la PR aún no está fusionada | Revisar `catalog-info.yaml` y `mkdocs.yml` en `main`; el error de MkDocs está en el log del portal |
 | `platformctl component` no encuentra un servicio | Ese servicio aún no tiene evidencia (aparece en «Without SBOM yet») | Ejecutar su pipeline de main |
 
 Límites que conviene decir si preguntan:

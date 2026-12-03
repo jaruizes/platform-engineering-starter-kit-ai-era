@@ -45,6 +45,20 @@ app:
     selfService:
       title: Self Service
       subtitle: Everything you can request from the platform with your teams and role. What goes beyond your guardrails is sent to an approver.
+    # The Docs page, in two parts. "platform" is what applies to every team
+    # (engineering standards, platform capabilities, guides); "services" is
+    # the documentation each repository keeps about itself. An entity is
+    # cross-cutting when its kind, its spec.type or one of its tags is listed.
+    docs:
+      platform:
+        title: Platform and standards
+        subtitle: What applies to every team. Services link to these pages instead of copying them.
+        kinds: [Resource, System, Domain]
+        types: [documentation]
+        tags: [cross-cutting]
+      services:
+        title: Service documentation
+        subtitle: Each repository documents itself. The documentation agent writes it for repositories that have none.
     # The home page. Every text is optional: what is left out keeps the
     # default of the portal (in English).
     home:

@@ -5,7 +5,8 @@ import { homeModule } from './modules/home';
 import { signInModule } from './modules/signIn';
 import { themeModule } from './modules/theme';
 import { selfServicePlugin } from './modules/selfService';
+import { docsPlugin } from './modules/docs';
 
 export default createApp({
-  features: [catalogPlugin, navModule, homeModule, signInModule, themeModule, selfServicePlugin],
+  features: [catalogPlugin, navModule, homeModule, signInModule, themeModule, selfServicePlugin, docsPlugin],
 });

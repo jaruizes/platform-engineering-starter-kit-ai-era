@@ -11,6 +11,7 @@
 | [`plugins/platform`](plugins/platform) | The platform identity (Keycloak sign-in, and the `platform-identity` form decorator that sends the person's token with every template), the **home page** (greeting with the person's teams, platform metrics, Golden Path shortcuts, approvals waiting for them, live activity of people and agents, how to connect an agent, their environments and cost per team), the **AI Platform** page (metrics and approvals of the person's teams, Approve only when the platform allows it) and the **Golden Path request** card on environments and services (requested by, on behalf of, approved by) |
 | [`app-config.yaml`](app-config.yaml) | Configuration in the local cluster, including the MCP actions server for agents |
 | [`catalog/templates/coming-soon`](catalog/templates/coming-soon/templates.yaml) | Mock cards in **Self Service** (message broker, object storage, secrets vault, search index) for capabilities the platform does not offer yet: they only record the request. The Self Service page (the scaffolder, renamed in `app-config.yaml`) groups the cards and shows a header with the person's teams and role ([`modules/selfService`](packages/app/src/modules/selfService)) |
+| [`modules/docs`](packages/app/src/modules/docs) | The **Docs** page in two parts: platform and standards (what applies to every team: engineering standards, capabilities, guides) and the documentation of each service. What counts as cross-cutting (kinds, `spec.type`, tags) and the texts are in `branding.yaml` (`app.branding.docs`) |
 | [`branding/`](branding) | Title, organization name, logos, favicon, colors and font of the light and dark themes, sign-in illustration and texts of the sign-in (portal and Keycloak) and home pages. `BRANDING_DIR=<folder> make up` brands the portal for another company without changing code |
 | [`deploy/`](deploy) | Identity, permissions and deployment in the cluster |
 
@@ -22,6 +23,15 @@ docker build --build-context standards=../../cognitive/knowledge/standards --bui
   --build-context angular-app=../../capabilities/golden-paths/angular-app \
   --build-context branding=branding -t platform-starter-kit/portal:dev .
 ```
+
+## Documentation (TechDocs)
+
+Two kinds of documentation, built in two places:
+
+- **Cross-cutting**: the engineering standards and the capabilities are built when the image is built and only served.
+- **Each repository's own**: a repository in the Git server with `mkdocs.yml`, `docs/` and the annotation `backstage.io/techdocs-ref: dir:.` in its `catalog-info.yaml` is built by the portal (`techdocs.builder: local`, with the MkDocs of its image) the first time someone opens it, and again when it changes. [`plugins/platform-backend/src/techdocs.ts`](plugins/platform-backend/src/techdocs.ts) decides which is which: it builds the entities read from a URL (the Git server) and only serves those read from files of the image.
+
+The Golden Paths create every repository with its documentation, and the [service documentation agent](../../capabilities/agents/service-docs) writes it for repositories that have none. Pages of a service link to the standards (`/docs/default/component/engineering-standards/...`) instead of copying them.
 
 ## People sign in with Keycloak
 

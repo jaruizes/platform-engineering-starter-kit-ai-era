@@ -14,7 +14,7 @@ P = "platform.starterkit.dev/"
 
 def test_the_platform_offers_its_agents_to_people_and_agents(platform):
     offered = {a["name"]: a for a in platform.list_agents()}
-    assert set(offered) == {"api-docs", "pr-review", "version-upgrade", "vulnerability-fix"}
+    assert set(offered) == {"api-docs", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
     assert offered["pr-review"]["output"] == "review"
     assert offered["pr-review"]["parameters"]["pullRequest"]["type"] == "integer"
     assert any(g.startswith("GR-1: Never approves") for g in offered["pr-review"]["guardrails"])

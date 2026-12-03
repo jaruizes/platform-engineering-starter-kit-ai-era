@@ -62,8 +62,14 @@ FROM node:24-trixie-slim
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && \
-    apt-get install -y --no-install-recommends python3 g++ build-essential libsqlite3-dev
+    apt-get install -y --no-install-recommends python3 python3-venv g++ build-essential libsqlite3-dev
 ENV PYTHON=/usr/bin/python3
+# MkDocs, to build the documentation of the repositories (techdocs in
+# app-config.yaml), the same version as the engineering standards.
+COPY --from=standards requirements.txt /tmp/techdocs-requirements.txt
+RUN python3 -m venv /opt/mkdocs \
+    && /opt/mkdocs/bin/pip install --no-cache-dir -r /tmp/techdocs-requirements.txt
+ENV PATH=/opt/mkdocs/bin:$PATH
 USER node
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.yarn ./.yarn

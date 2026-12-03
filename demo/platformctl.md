@@ -63,6 +63,7 @@ platformctl agent run version-upgrade repository=legacy-orders-service
 platformctl agent status version-upgrade-<task>
 platformctl agent run pr-review repository=legacy-orders-service pullRequest=1
 platformctl agent run api-docs repository=shipments-service
+platformctl agent run service-docs repository=notifications-service
 platformctl supply-chain notifications-service
 platformctl component commons-text
 platformctl agent run vulnerability-fix repository=notifications-service

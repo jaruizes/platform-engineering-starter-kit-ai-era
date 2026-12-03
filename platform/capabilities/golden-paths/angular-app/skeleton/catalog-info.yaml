@@ -8,6 +8,8 @@ metadata:
   annotations:
     platform.starterkit.dev/requested-by: ${{ values.requestedBy }}
     platform.starterkit.dev/template: angular-app
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name=${{ values.name }}
   tags: [angular, typescript, frontend]
 spec:

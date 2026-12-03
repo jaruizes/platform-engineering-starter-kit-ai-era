@@ -10,6 +10,7 @@ is something a person decides on: a pull request or a review.
 |---|---|---|---|
 | [`version-upgrade`](version-upgrade) | Pull request | Upgrades Java, Spring Boot and libraries, with the code changes they need | `legacy-orders-service` |
 | [`api-docs`](api-docs) | Pull request | OpenAPI and AsyncAPI contracts, a guide and the catalog entries, from the code | `shipments-service` |
+| [`service-docs`](service-docs) | Pull request | The service's own documentation in the portal (TechDocs): overview, architecture, configuration, operations and dependencies, linking to the engineering standards it follows | `notifications-service` |
 | [`pr-review`](pr-review) | Review on the pull request | Bugs, security, compatibility and tests, against the engineering standards; with focus `security`, the OWASP Top 10 and the SBOM scan | the pull request of `version-upgrade` or `vulnerability-fix` |
 | [`vulnerability-fix`](vulnerability-fix) | Pull request | Fixes the known vulnerabilities the pipeline found in the SBOM, with the smallest change and a table of each fix | `notifications-service` |
 

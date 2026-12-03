@@ -1,5 +1,6 @@
 """Regression checks for the Golden Paths copied into new service repos."""
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -111,3 +112,17 @@ def test_retail_small_environment_can_fit_existing_medium_backend_and_remote_mcp
     assert re.search(r"limits:\s+cpu: 125m\s+memory: 256Mi", mcp)
     assert 500 + 250 + 100 + 125 <= 1000
     assert "maxSurge: 0" in mcp and "maxUnavailable: 1" in mcp
+
+
+def test_golden_paths_create_repositories_with_their_documentation():
+    standards = ROOT / "platform/cognitive/knowledge/standards/docs"
+    for name in ("spring-service", "angular-app", "api-mcp-adapter"):
+        skeleton = ROOT / "platform/capabilities/golden-paths" / name / "skeleton"
+        assert "backstage.io/techdocs-ref: dir:." in (skeleton / "catalog-info.yaml").read_text(), name
+        mkdocs = (skeleton / "mkdocs.yml").read_text()
+        assert "docs_dir: docs" in mkdocs and "techdocs-core" in mkdocs, name
+        for page in re.findall(r"^\s+- [^:]+: (\S+\.md)$", mkdocs, re.M):
+            assert (skeleton / "docs" / page).is_file(), f"{name}: {page}"
+        for doc in (skeleton / "docs").glob("*.md"):
+            for link in re.findall(r"/docs/default/component/engineering-standards/([\w/-]+)/", doc.read_text()):
+                assert (standards / f"{link}.md").is_file(), f"{name}/{doc.name}: {link}"

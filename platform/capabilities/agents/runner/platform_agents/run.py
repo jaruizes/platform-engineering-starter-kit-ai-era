@@ -1,7 +1,7 @@
 """Runs one task of a platform agent: the container of a Kubernetes Job that
 the platform API creates when a person or an agent asks for it.
 
-    AGENT_NAME          version-upgrade, api-docs, pr-review, vulnerability-fix...
+    AGENT_NAME          version-upgrade, api-docs, service-docs, pr-review, vulnerability-fix...
     AGENT_PARAMETERS    the task's parameters, JSON (already checked by the platform API)
     AGENT_TASK_ID       the task id, in the branch name and the pull request
     AGENT_REQUESTED_BY  who asked (person, or agent for person), for the record

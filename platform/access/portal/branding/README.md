@@ -4,7 +4,7 @@ Everything that makes the portal look like one organization lives in this folder
 
 | File | What it is |
 |---|---|
-| `branding.yaml` | Title of the portal, organization name, colors and font (`theme`), texts of the sign-in page, of the Self Service header and of the home page (title, status, sections and quick actions), and which images to use. Every text has an English default in the code, so a client only writes what it wants to change |
+| `branding.yaml` | Title of the portal, organization name, colors and font (`theme`), texts of the sign-in page, of the Self Service header, of the home page (title, status, sections and quick actions) and of the Docs page (its two parts, and what counts as platform and standards rather than a service's own documentation), and which images to use. Every text has an English default in the code, so a client only writes what it wants to change |
 | `logo.svg` | Logo of the sidebar when it is open and of the sign-in pages: wide, about 4:1, readable on a light background |
 | `logo-icon.svg` | Sidebar logo when the sidebar is closed: square |
 | `logo-white.svg`, `logo-icon-white.svg` | The same logos for the dark theme (`logoOnDark`, `logoIconOnDark`) |

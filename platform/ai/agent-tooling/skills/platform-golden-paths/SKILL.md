@@ -52,7 +52,8 @@ and guardrails; request one with `request_capability` and follow it with
 ## The platform's own agents
 
 The platform also runs agents of its own on the repositories of the user's
-teams (`list_platform_agents`): `version-upgrade`, `api-docs` and
+teams (`list_platform_agents`): `version-upgrade`, `api-docs`,
+`service-docs` (the repository's documentation in the portal) and
 `vulnerability-fix` open a pull request, `pr-review` reviews one (with
 `focus: security`, against the OWASP Top 10). Use them when the user asks for that work
 instead of doing it yourself in their checkout: `run_platform_agent`, then

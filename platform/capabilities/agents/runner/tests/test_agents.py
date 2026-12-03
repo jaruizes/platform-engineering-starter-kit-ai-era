@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -30,7 +31,7 @@ def repo(tmp_path):
 # --- Definitions -------------------------------------------------------------------------------
 
 def test_the_agents_are_defined_with_their_guardrails():
-    assert set(AGENTS) == {"api-docs", "pr-review", "version-upgrade", "vulnerability-fix"}
+    assert set(AGENTS) == {"api-docs", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
     assert AGENTS["pr-review"].output == "review" and not AGENTS["pr-review"].write
     assert AGENTS["version-upgrade"].output == "pull-request" and AGENTS["version-upgrade"].write
     assert "src/main/**" in AGENTS["api-docs"].protected_paths
@@ -267,3 +268,13 @@ def test_the_remediation_agent_cannot_touch_the_gate_or_hide_findings(repo):
         with pytest.raises(Refused):
             ws.write_file(path, "x")
     ws.write_file("pom.xml", "<project/>")
+
+
+def test_service_docs_links_to_standards_that_exist_and_leaves_the_api_contracts():
+    agent = AGENTS["service-docs"]
+    assert "docs/api/**" in agent.protected_paths and "src/main/**" in agent.protected_paths
+    standards = Path(__file__).resolve().parents[5] / "platform/cognitive/knowledge/standards/docs"
+    links = re.findall(r"/docs/default/component/engineering-standards/([\w/-]+)/", agent.instructions)
+    assert len(links) >= 8
+    for page in links:
+        assert (standards / f"{page}.md").is_file(), page

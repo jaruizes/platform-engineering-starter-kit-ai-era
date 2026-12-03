@@ -149,8 +149,14 @@ scaffolder:
   defaultCommitMessage: Create the service from the Spring service template
 
 techdocs:
-  # The engineering standards are built into the image (see the Dockerfile).
-  builder: external
+  # The engineering standards and the capabilities are built into the image
+  # (see the Dockerfile) and only served. The documentation of the
+  # repositories in the Git server (mkdocs.yml, docs/ and the annotation
+  # backstage.io/techdocs-ref) is built by the portal with the MkDocs of its
+  # image; plugins/platform-backend/src/techdocs.ts decides which is which.
+  builder: local
+  generator:
+    runIn: local
   publisher:
     type: local
     local:
