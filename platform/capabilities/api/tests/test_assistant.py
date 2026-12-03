@@ -91,6 +91,9 @@ def test_it_reads_the_platform_with_the_persons_identity_and_answers(platform):
     assert "marta" in first["system"] and "checkout" in first["system"]
     assert {t["name"] for t in first["tools"]} >= {"overview", "catalog", "request_environment", "run_agent"}
     assert "decide_approval" not in {t["name"] for t in first["tools"]}
+    # The API refuses more than 20 strict tools: only changes are strict.
+    strict = {t["name"] for t in first["tools"] if t.get("strict")}
+    assert len(strict) <= 20 and "request_environment" in strict and "overview" not in strict
 
 
 def test_a_change_is_only_proposed_until_the_person_says_yes(platform):

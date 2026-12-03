@@ -43,6 +43,7 @@ DEFAULT_MODEL = "claude-opus-5-5"
 NAME = "platform assistant"
 MAX_TURNS = 12                    # model calls per answer
 MAX_CONVERSATION = 600_000        # bytes of the conversation the client sends back
+MAX_STRICT = 20                   # strict tools the Messages API takes in one request
 MAX_RESULT = 15_000               # characters of each operation's answer the model sees
 PRICES = {
     "input": float(os.environ.get("AGENT_PRICE_INPUT", "4")),
@@ -103,7 +104,9 @@ class Tool:
         if self.strict:
             schema["additionalProperties"] = False
         result: dict[str, Any] = {"name": self.name, "description": self.description, "input_schema": schema}
-        if self.strict:
+        # The API takes at most MAX_STRICT strict tools: strict where a wrong argument would change
+        # something (the changes); the reads are checked by the platform's operations anyway.
+        if self.strict and self.write:
             result["strict"] = True
         return result
 
@@ -491,6 +494,11 @@ def check_conversation(messages: Any, decisions: dict[str, bool] | None) -> list
 
 
 def _reason(error: Exception) -> str:
+    """What went wrong, in one line: the API's own message when it is an API error."""
+    body = getattr(error, "body", None)
+    if isinstance(body, dict) and isinstance(body.get("error"), dict) and body["error"].get("message"):
+        status = getattr(error, "status_code", None)
+        return (f"{body['error']['message']}" + (f" ({status})" if status else ""))[:300]
     return (getattr(error, "message", None) or str(error) or type(error).__name__)[:300]
 
 
