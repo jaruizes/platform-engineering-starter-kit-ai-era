@@ -24,6 +24,7 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 
 | Para | Comando | Quién puede |
 |---|---|---|
+| Cómo está la plataforma ahora, para mis equipos: entornos, servicios, aprobaciones y actividad | `platformctl overview` (o `platformctl status`) | Cualquiera (platform-team ve todo) |
 | Ver los Golden Paths y sus parámetros | `platformctl golden-paths` | Cualquiera |
 | Pedir un entorno efímero | `platformctl request-environment checkout pr-123 "Probar la PR 123" --size small --ttl 8` | Miembros del equipo |
 | Ver los entornos de mis equipos | `platformctl environments [--team checkout]` | Miembros del equipo |
@@ -35,7 +36,7 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 | Ver los agentes de plataforma | `platformctl agents` | Cualquiera |
 | Pedir trabajo a un agente | `platformctl agent run version-upgrade repository=legacy-orders-service` | Miembros del equipo propietario del repositorio |
 | Proponer capacidades a partir de patrones | `platformctl agent run capability-proposer repositories=legacy-orders-service,shipments-service,notifications-service focus="..."` | platform-team |
-| Seguir una tarea | `platformctl agent status version-upgrade-<task>` · `platformctl agent tasks` | Miembros del equipo |
+| Seguir una tarea | `platformctl agent status version-upgrade-<task>` · `platformctl agent tasks`; o `agent run ... --wait`, que espera a la PR | Miembros del equipo |
 | SBOM y vulnerabilidades de un servicio | `platformctl supply-chain notifications-service` | Miembros del equipo |
 | Qué servicios usan una librería | `platformctl component commons-text [--version 1.9]` | Busca solo en los servicios de mis equipos |
 
@@ -72,6 +73,14 @@ platformctl agent run pr-review repository=notifications-service pullRequest=1 f
 ```
 
 Como **luis** (payments), las mismas peticiones sobre repositorios de checkout se deniegan y quedan en la auditoría.
+
+## Salida
+
+En un terminal, `platformctl` usa colores, puntos de estado (verde: listo; amarillo: en curso o esperando a una persona; rojo: fallo o denegado), etiquetas de equipo y una línea `↳` con el siguiente paso. Sin terminal (o con `NO_COLOR=1`) sale el mismo texto sin colores; `PLATFORM_COLOR=always` los fuerza. Con `--json` (antes del comando) imprime la respuesta de la API tal cual, para scripts y agentes:
+
+```bash
+platformctl --json agent tasks
+```
 
 ## Para agentes sin inicio de sesión OAuth (Codex)
 

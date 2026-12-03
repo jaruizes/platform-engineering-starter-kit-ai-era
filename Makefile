@@ -66,6 +66,7 @@ demo-spring-e2e: ## Run discount-service black-box acceptance checks in an ephem
 test: ## Run the unit tests of the platform API, MCP server, console, platform agents and capability tools
 	$(PYTHON) -m pytest -q platform/capabilities/api/tests
 	$(PYTHON) -m pytest -q platform/access/mcp/tests
+	$(PYTHON) -m pytest -q platform/access/cli/tests
 	$(PYTHON) -m pytest -q platform/capabilities/tools/tests
 	$(PYTHON) -m pytest -q platform/capabilities/quality/runtime/tests
 	PYTHONPATH=platform/capabilities/agents/runner $(PYTHON) -m pytest -q platform/capabilities/agents/runner/tests

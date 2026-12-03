@@ -11,6 +11,7 @@ are and which teams you are in; you never state it.
 ```bash
 platform/access/cli/platformctl.py login        # marta / demo on make up
 platform/access/cli/platformctl.py whoami
+platform/access/cli/platformctl.py overview     # how the platform is now, for your teams
 platform/access/cli/platformctl.py request-environment checkout pr-123 "Test PR 123"
 platform/access/cli/platformctl.py environments
 platform/access/cli/platformctl.py create spring-service name=loyalty-points \
@@ -21,6 +22,14 @@ platform/access/cli/platformctl.py approvals                     # agents' reque
 platform/access/cli/platformctl.py approve <id> --note "Load test"   # approvers, never for yourself
 platform/access/cli/platformctl.py reject <id> --note "Use a medium one"
 ```
+
+On a terminal the output is in color: a status dot per row (green ready,
+yellow working or waiting for a person, red failed or denied), team chips and
+a `↳` line with the next step. `NO_COLOR=1` turns colors off and
+`PLATFORM_COLOR=always` forces them; `--json` (before the command) prints the
+platform's answer as it is, for scripts and agents. `agent run ... --wait`
+waits for the pull request or the review. Tests: `pytest platform/access/cli/tests`
+(part of `make test`).
 
 The people you can sign in as are in [users and teams](../../../demo/users-and-teams.md) (`make info` prints them with their password). Every command with demo examples: [demo/platformctl.md](../../../demo/platformctl.md).
 

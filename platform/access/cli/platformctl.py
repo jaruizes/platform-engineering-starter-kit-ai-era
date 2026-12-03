@@ -8,6 +8,7 @@ whichever you use. You sign in once with the platform's identity provider
 
     platformctl.py login                     # opens a sign-in page, once
     platformctl.py whoami
+    platformctl.py overview                  # how the platform is now, for your teams
     platformctl.py environments
     platformctl.py request-environment checkout pr-123 "Test PR 123" --size small --ttl 8
     platformctl.py delete-environment pr-123
@@ -21,6 +22,7 @@ whichever you use. You sign in once with the platform's identity provider
     platformctl.py agents                    # the platform's agents: API docs, version upgrade, PR review
     platformctl.py agent run version-upgrade repository=legacy-orders-service
     platformctl.py agent run pr-review repository=legacy-orders-service pullRequest=1
+    platformctl.py agent run api-docs repository=shipments-service --wait   # waits for the pull request
     platformctl.py agent status version-upgrade-1a2b3c4d
     platformctl.py supply-chain notifications-service      # SBOM and known vulnerabilities of main
     platformctl.py component commons-text                  # which services of your teams use it
@@ -30,6 +32,11 @@ agent, on behalf of the person who signs in:
 
     platformctl.py login --client codex
     export PLATFORM_TOKEN="$(platformctl.py token --client codex)"
+
+Output: colors on a terminal (NO_COLOR turns them off); --json prints the
+platform's answer as it is, for scripts and agents:
+
+    platformctl.py --json agent tasks
 
 Settings (environment variables):
     PLATFORM_API_URL    default http://localhost:8083 (make up); on AWS, https://<host>:8083
@@ -44,6 +51,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -100,8 +108,10 @@ def login(client: str) -> None:
     })
     if "device_code" not in device:
         raise SystemExit(f"Could not start the sign-in: {device.get('error_description') or device}")
-    print(f"Open {device.get('verification_uri_complete') or device['verification_uri']} and sign in"
-          + ("" if device.get("verification_uri_complete") else f" with the code {device['user_code']}") + ".")
+    print(f"\n  {paint('Sign in to the platform', 'bold')}")
+    print(f"  Open {paint(device.get('verification_uri_complete') or device['verification_uri'], 'cyan')}"
+          + ("" if device.get("verification_uri_complete") else f" with the code {paint(device['user_code'], 'bold')}"))
+    print(paint("  Waiting for you in the browser...", "dim"))
     interval = int(device.get("interval", 5))
     deadline = time.time() + int(device.get("expires_in", 600))
     while time.time() < deadline:
@@ -120,7 +130,9 @@ def login(client: str) -> None:
         if error:
             raise SystemExit(f"Sign-in failed: {tokens.get('error_description') or error}")
         _save(client, tokens)
-        print("Signed in.")
+        print(f"  {dot('ok')} Signed in.")
+        if client == "platformctl":
+            hint("platformctl whoami   ·   platformctl overview")
         return
     raise SystemExit("The sign-in expired. Run login again.")
 
@@ -162,6 +174,133 @@ def call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         raise SystemExit(f"The platform API is not reachable at {url}: {err.reason}") from None
 
 
+# --- Output -----------------------------------------------------------------------------
+# Colors, status dots and tables, with the standard library only. Colors only on a
+# terminal, never with NO_COLOR; PLATFORM_COLOR=always forces them. --json prints the
+# API's answer as it is, for scripts and agents.
+
+def _color_on() -> bool:
+    if os.environ.get("NO_COLOR"):
+        return False
+    if os.environ.get("PLATFORM_COLOR") == "always" or os.environ.get("FORCE_COLOR"):
+        return True
+    return sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+
+
+COLOR = _color_on()
+_CODES = {"bold": "1", "dim": "2", "italic": "3", "red": "31", "green": "32", "yellow": "33", "blue": "34",
+          "magenta": "35", "cyan": "36", "grey": "90", "chip": "38;5;252;48;5;237", "accent": "38;5;203"}
+_ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+GOOD = {"ready", "succeeded", "accepted", "approved", "created", "deleted", "proposed", "passed", "true", "ok",
+        "synced", "healthy", "running-ok"}
+WAIT = {"running", "pending", "pending_approval", "waiting", "provisioning", "unknown", "false"}
+BAD = {"failed", "denied", "rejected", "error", "expired"}
+
+
+def paint(text: Any, *styles: str) -> str:
+    text = str(text)
+    if not COLOR or not styles:
+        return text
+    return "".join(f"\x1b[{_CODES[s]}m" for s in styles) + text + "\x1b[0m"
+
+
+def width(text: str) -> int:
+    return len(_ANSI.sub("", text))
+
+
+def pad(text: str, size: int) -> str:
+    return text + " " * max(0, size - width(text))
+
+
+def state_color(state: Any) -> str:
+    value = str(state).lower()
+    return "green" if value in GOOD else "red" if value in BAD else "yellow" if value in WAIT else "grey"
+
+
+def dot(state: Any) -> str:
+    return paint("●", state_color(state))
+
+
+def badge(state: Any) -> str:
+    return f"{dot(state)} {paint(str(state).replace('_', ' '), state_color(state))}"
+
+
+def chip(text: Any) -> str:
+    return paint(f" {text} ", "chip") if COLOR else f"[{text}]"
+
+
+def heading(text: str, note: str = "") -> None:
+    print()
+    print(paint("▍", "accent") + paint(text, "bold") + (f"  {paint(note, 'dim', 'italic')}" if note else ""))
+
+
+def hint(text: str) -> None:
+    print(paint(f"  ↳ {text}", "green"))
+
+
+def note(text: str) -> None:
+    print(paint(f"  {text}", "dim"))
+
+
+def fields(rows: list[tuple[str, Any]]) -> None:
+    rows = [(k, v) for k, v in rows if v not in (None, "", [], {})]
+    size = max((len(k) for k, _ in rows), default=0)
+    for key, value in rows:
+        print(f"  {paint(key.ljust(size), 'grey')}  {value}")
+
+
+def table(headers: list[str], rows: list[list[Any]]) -> None:
+    if not rows:
+        return
+    cells = [[str(c) for c in row] for row in rows]
+    sizes = [max(width(h), *(width(r[i]) for r in cells)) for i, h in enumerate(headers)]
+    print("  " + "  ".join(paint(h.upper().ljust(sizes[i]), "grey") for i, h in enumerate(headers)))
+    for row in cells:
+        print("  " + "  ".join(pad(c, sizes[i]) for i, c in enumerate(row)).rstrip())
+
+
+def result_card(result: Any) -> None:
+    """Any answer of the platform: its status first, then what matters, then the next step."""
+    if not isinstance(result, dict):
+        print(json.dumps(result, indent=2))
+        return
+    status = result.get("status")
+    if status:
+        print(f"\n  {badge(status)}")
+    message = result.get("reason") or result.get("message")
+    rest = [(k, v) for k, v in result.items()
+            if k not in ("status", "next_step", "reason", "message", "follow") and not isinstance(v, (dict, list))]
+    fields([(re.sub(r"([A-Z])", r" \1", k).capitalize(), link(v)) for k, v in rest])
+    for key, value in result.items():
+        if isinstance(value, list) and value and all(not isinstance(x, (dict, list)) for x in value):
+            fields([(re.sub(r"([A-Z])", r" \1", key).capitalize(), ", ".join(str(x) for x in value))])
+    if message:
+        note(str(message))
+    if result.get("next_step"):
+        hint(str(result["next_step"]))
+
+
+def link(value: Any) -> str:
+    text = str(value)
+    return paint(text, "cyan") if text.startswith(("http://", "https://")) else text
+
+
+def ago(timestamp: Any) -> str:
+    """'3 min ago' from an ISO time, or the time as it is."""
+    from datetime import datetime, timezone
+
+    try:
+        then = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
+    except ValueError:
+        return str(timestamp or "")
+    seconds = int((datetime.now(timezone.utc) - then).total_seconds())
+    for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
+        if abs(seconds) >= size:
+            return f"{seconds // size} {unit} ago" if seconds > 0 else f"in {-seconds // size} {unit}"
+    return "just now"
+
+
 def load_definition(file: Path) -> dict[str, Any]:
     text = file.read_text()
     if file.suffix == ".json":
@@ -173,13 +312,12 @@ def load_definition(file: Path) -> dict[str, Any]:
     return yaml.safe_load(text)
 
 
-def show(result: Any) -> None:
-    print(json.dumps(result, indent=2))
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="platformctl", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--json", action="store_true", help="Print the platform's answer as JSON (scripts, agents)")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in (("login", "Sign in with the platform's identity provider"),
                        ("logout", "Forget the tokens of login"),
@@ -187,6 +325,8 @@ def main(argv: list[str] | None = None) -> None:
         command = commands.add_parser(name, help=text)
         command.add_argument("--client", choices=CLIENTS, default="platformctl")
     commands.add_parser("whoami", help="Who the platform sees: you and your teams")
+    commands.add_parser("overview", aliases=["status"],
+                        help="How the platform is now, for your teams: environments, services, approvals, activity")
     environments = commands.add_parser("environments", help="List the environments of your teams")
     environments.add_argument("--team")
     request_env = commands.add_parser("request-environment", help="Request an ephemeral environment")
@@ -223,108 +363,282 @@ def main(argv: list[str] | None = None) -> None:
     agent_run.add_argument("name")
     agent_run.add_argument("parameters", nargs="*", metavar="key=value",
                            help="for example repository=legacy-orders-service")
+    agent_run.add_argument("--wait", action="store_true", help="Wait for the pull request or the review")
     agent_status = agent_commands.add_parser("status", help="Status and result of a task")
     agent_status.add_argument("task")
     agent_commands.add_parser("tasks", help="Tasks on the repositories of your teams")
     args = parser.parse_args(argv)
+    run(args)
+
+
+def run(args: argparse.Namespace) -> None:
+    raw = args.json
+
+    def answer(result: Any, render=result_card) -> None:
+        print(json.dumps(result, indent=2)) if raw else render(result)
 
     if args.command == "login":
         login(args.client)
     elif args.command == "logout":
         _token_file(args.client).unlink(missing_ok=True)
-        print("Signed out.")
+        print(f"{dot('ok')} Signed out.")
     elif args.command == "token":
         print(access_token(args.client))
     elif args.command == "whoami":
-        show(call("GET", "/v1/me"))
+        answer(call("GET", "/v1/me"), show_identity)
+    elif args.command in ("overview", "status"):
+        answer(call("GET", "/v1/overview"), show_overview)
     elif args.command == "environments":
         path = "/v1/environments" + (f"?team={urllib.parse.quote(args.team)}" if args.team else "")
-        for env in call("GET", path):
-            print(f"{env['name']:24} {env['team']:16} {env['size']:7} ready={env['ready']} "
-                  f"requested-by={env.get('requested_by')} expires={env['expires_at']}")
+        answer(call("GET", path), show_environments)
     elif args.command == "request-environment":
-        show(call("POST", "/v1/environments", {"team": args.team, "name": args.name, "purpose": args.purpose,
-                                               "size": args.size, "ttlHours": args.ttl}))
+        answer(call("POST", "/v1/environments", {"team": args.team, "name": args.name, "purpose": args.purpose,
+                                                 "size": args.size, "ttlHours": args.ttl}))
     elif args.command == "delete-environment":
-        show(call("DELETE", f"/v1/environments/{urllib.parse.quote(args.name)}"))
+        answer(call("DELETE", f"/v1/environments/{urllib.parse.quote(args.name)}"))
     elif args.command == "golden-paths":
-        for path in call("GET", "/v1/golden-paths"):
-            print(f"{path['name']}: {path['description']}")
-            for p in path["parameters"]:
-                flag = "required" if p.get("required") else f"default {p['default']}" if "default" in p else "optional"
-                print(f"    {p['name']} ({flag}): {p.get('description', '')}")
+        answer(call("GET", "/v1/golden-paths"), show_golden_paths)
     elif args.command == "create":
-        bad = [p for p in args.parameters if "=" not in p]
-        if bad:
-            raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
-        parameters = dict(p.split("=", 1) for p in args.parameters)
-        show(call("POST", f"/v1/golden-paths/{args.golden_path}/repositories", {"parameters": parameters}))
+        answer(call("POST", f"/v1/golden-paths/{args.golden_path}/repositories",
+                    {"parameters": key_values(args.parameters)}))
     elif args.command == "supply-chain":
-        result = call("GET", f"/v1/services/{urllib.parse.quote(args.service)}/supply-chain")
-        if result.get("status") == "unknown":
-            print(result.get("reason", "No supply chain evidence."))
-            return
-        counts = result.get("counts", {})
-        print(f"{result['service']}: {result['status']} at {str(result.get('sourceCommit'))[:12]}. "
-              f"{(result.get('sbom') or {}).get('components', '?')} components; "
-              f"{counts.get('CRITICAL', 0)} critical, {counts.get('HIGH', 0)} high, {counts.get('MEDIUM', 0)} medium, "
-              f"{counts.get('LOW', 0)} low; {result.get('fixable', 0)} with a fix.")
-        print(f"SBOM: {(result.get('sbom') or {}).get('url', '-')}")
-        for f in result.get("findings", []):
-            if f["severity"] in ("CRITICAL", "HIGH"):
-                print(f"  {f['severity']:8} {f['id']:20} {f['package']} {f['installed']} -> {f.get('fixed') or 'no fix'}"
-                      f"{'  [blocks]' if f.get('blocking') else ''}")
+        answer(call("GET", f"/v1/services/{urllib.parse.quote(args.service)}/supply-chain"), show_supply_chain)
     elif args.command == "component":
         query = urllib.parse.urlencode({"name": args.name, **({"version": args.version} if args.version else {})})
-        result = call("GET", f"/v1/components?{query}")
-        for s in result["services"]:
-            vulnerabilities = ", ".join(s["vulnerabilities"]) or "no known vulnerabilities"
-            print(f"{s['service']:28} {s['team']:14} {s['component']} {s['version']}  {vulnerabilities}")
-        print(f"{len(result['services'])} of {result['searchedServices']} services of your teams use it."
-              + (f" Without SBOM yet: {', '.join(result['withoutEvidence'])}." if result["withoutEvidence"] else ""))
+        answer(call("GET", f"/v1/components?{query}"), show_component)
     elif args.command == "agents":
-        for a in call("GET", "/v1/agents"):
-            print(f"{a['name']}: {a['title']} ({a['output']}). {a['description']}")
-            for key, p in a["parameters"].items():
-                flag = "required" if p.get("required") else "optional"
-                print(f"    {key} ({flag}): {p.get('description', '')}")
+        answer(call("GET", "/v1/agents"), show_agents)
     elif args.command == "agent" and args.agent_command == "run":
-        bad = [p for p in args.parameters if "=" not in p]
-        if bad:
-            raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
-        show(call("POST", f"/v1/agents/{urllib.parse.quote(args.name)}/tasks",
-                  {"parameters": dict(p.split("=", 1) for p in args.parameters)}))
+        started = call("POST", f"/v1/agents/{urllib.parse.quote(args.name)}/tasks",
+                       {"parameters": key_values(args.parameters)})
+        if not args.wait:
+            answer(started)
+        else:
+            if not raw:
+                result_card({k: v for k, v in started.items() if k != "next_step"})
+            answer(wait_for_task(started["task"], quiet=raw), show_task)
     elif args.command == "agent" and args.agent_command == "status":
-        show(call("GET", f"/v1/agent-tasks/{urllib.parse.quote(args.task)}"))
+        answer(call("GET", f"/v1/agent-tasks/{urllib.parse.quote(args.task)}"), show_task)
     elif args.command == "agent" and args.agent_command == "tasks":
-        for t in call("GET", "/v1/agent-tasks"):
-            result = t.get("result") or {}
-            link = (result.get("pullRequest") or result.get("review") or {}).get("url") or result.get("error", "")
-            model = ", ".join((result.get("usage") or {}).get("models") or []) or result.get("model") or ""
-            print(f"{t['task']:28} {t['status']:10} {t['repository']:26} {t['requestedBy']:24} {model:18} {link}")
+        answer(call("GET", "/v1/agent-tasks"), show_tasks)
     elif args.command == "approvals":
-        listed = call("GET", "/v1/approvals" + ("" if args.all else "?status=pending"))
-        if not listed:
-            print("Nothing waiting for a person." if not args.all else "No approval requests.")
-        for a in listed:
-            request = a.get("request") or {}
-            agent = a.get("agent") or "?"
-            if a.get("on_behalf_of"):
-                agent += f" for {a['on_behalf_of']}"
-            what = f"{request.get('kind', 'Environment')} {request.get('name')} ({request.get('size', '-')})"
-            decision = ("you can decide" if a.get("can_decide")
-                        else f"you cannot decide: {a.get('cannot_decide_reason')}") if a["status"] == "pending" \
-                else f"by {a.get('decided_by')}"
-            print(f"{a['id']:28} {a['status']:9} {a.get('team') or '-':14} {agent:28} {what}  [{decision}]")
+        answer(call("GET", "/v1/approvals" + ("" if args.all else "?status=pending")),
+               lambda listed: show_approvals(listed, args.all))
     elif args.command in ("approve", "reject"):
-        show(call("POST", f"/v1/approvals/{urllib.parse.quote(args.id)}/decision",
-                  {"decision": args.command, "note": args.note}))
+        answer(call("POST", f"/v1/approvals/{urllib.parse.quote(args.id)}/decision",
+                    {"decision": args.command, "note": args.note}))
     elif args.command == "propose":
-        show(call("POST", "/v1/capability-proposals", {
+        answer(call("POST", "/v1/capability-proposals", {
             "definition": load_definition(args.definition),
             **({"requesterName": args.name} if args.name else {}),
         }))
 
+
+def key_values(parameters: list[str]) -> dict[str, str]:
+    bad = [p for p in parameters if "=" not in p]
+    if bad:
+        raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
+    return dict(p.split("=", 1) for p in parameters)
+
+
+def wait_for_task(task: str, quiet: bool = False) -> dict[str, Any]:
+    """Polls the task until it succeeds or fails, with a line that says it is still working."""
+    frames, started, current = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", time.time(), {}
+    while True:
+        current = call("GET", f"/v1/agent-tasks/{urllib.parse.quote(task)}")
+        if current.get("status") in ("succeeded", "failed"):
+            break
+        for i in range(10):
+            if not quiet and sys.stdout.isatty():
+                spent = int(time.time() - started)
+                print(f"\r  {paint(frames[i % len(frames)], 'yellow')} {task} working "
+                      f"{paint(f'{spent // 60}:{spent % 60:02d}', 'dim')}", end="", flush=True)
+            time.sleep(1)
+    if not quiet and sys.stdout.isatty():
+        print("\r" + " " * 60 + "\r", end="")
+    return current
+
+
+# --- What each command shows ---------------------------------------------------------------
+
+def show_identity(me: dict[str, Any]) -> None:
+    who = me.get("person") or me.get("agent") or "?"
+    heading(f"{who}", "who the platform sees")
+    fields([("Kind", me.get("kind")),
+            ("Acting as", f"{me['agent']} for {me['person']}" if me.get("agent") and me.get("person") else None),
+            ("Teams", " ".join(chip(t) for t in me.get("teams") or []) or paint("no team", "yellow")),
+            ("Roles", " ".join(chip(r) for r in me.get("roles") or [])),
+            ("Channel", me.get("channel")),
+            ("Agent chain", " → ".join(me.get("agentChain") or []))])
+
+
+def show_overview(view: dict[str, Any]) -> None:
+    identity = view.get("identity") or {}
+    heading("Platform now", f"{identity.get('person') or identity.get('agent')} · {view.get('scope')}")
+    metrics = view.get("metrics") or {}
+    environments, services = view.get("environments") or [], view.get("services") or []
+    approvals = [a for a in view.get("approvals") or [] if a.get("status") == "pending"]
+    not_ready = [e for e in environments if not e.get("ready")] + [s for s in services if not s.get("ready")]
+    tiles = [
+        ("Environments", f"{len(environments)} active, {sum(1 for e in environments if e.get('ready'))} ready",
+         "ok" if environments and not any(not e.get("ready") for e in environments) else "pending"),
+        ("Services", f"{len(services)} deployed, {sum(1 for s in services if s.get('ready'))} ready",
+         "ok" if not any(not s.get("ready") for s in services) else "pending"),
+        ("Approvals", f"{len(approvals)} waiting for a person", "pending" if approvals else "ok"),
+        ("Policy", f"{metrics.get('denied_by_policy', 0)} agent requests stopped by guardrails", "ok"),
+        ("Cost", f"{metrics.get('daily_cost_eur', 0)} EUR/day, {metrics.get('agent_share', 0)}% asked by agents", "ok"),
+    ]
+    size = max(len(t[0]) for t in tiles)
+    for label, text, state in tiles:
+        print(f"  {dot(state)} {paint(label.ljust(size), 'bold')}  {text}")
+    if environments:
+        heading("Environments")
+        show_environments(environments, header=False)
+    if services:
+        heading("Services")
+        table(["", "service", "namespace", "replicas", "requested by"],
+              [[dot("ready" if s.get("ready") else "pending"), paint(s["name"], "bold"), s.get("namespace", ""),
+                s.get("replicas", ""), s.get("requested_by") or ""] for s in services])
+    if approvals:
+        heading("Waiting for a person")
+        show_approvals(approvals, False, header=False)
+    activity = view.get("activity") or []
+    if activity:
+        heading("Latest activity")
+        for a in activity[:8]:
+            state = "failed" if a.get("warning") or "Denied" in a.get("action", "") else "ok"
+            print(f"  {dot(state)} {paint(ago(a.get('time')).rjust(11), 'dim')}  {a.get('message', '')}")
+    if not_ready:
+        hint("Something is not ready yet: platformctl environments, or the AI Platform page of the portal.")
+
+
+def show_environments(environments: list[dict[str, Any]], header: bool = True) -> None:
+    if header:
+        heading("Environments", f"{len(environments)} of your teams")
+    if not environments:
+        note("No environments. Request one: platformctl request-environment <team> <name> \"<purpose>\"")
+        return
+    table(["", "environment", "team", "size", "requested by", "expires", "EUR/day"],
+          [[dot("ready" if e.get("ready") else "pending"), paint(e["name"], "bold"), chip(e["team"]), e.get("size", ""),
+            (e.get("requested_by") or "") + (f" for {e['on_behalf_of']}" if e.get("on_behalf_of") else ""),
+            ago(e.get("expires_at")), e.get("estimated_daily_cost_eur", "")] for e in environments])
+
+
+def show_golden_paths(paths: list[dict[str, Any]]) -> None:
+    heading("Golden Paths", "what you can create from the terminal")
+    for path in paths:
+        print(f"\n  {paint(path['name'], 'bold')}  {paint(path.get('description', ''), 'dim')}")
+        for p in path["parameters"]:
+            flag = (paint("required", "accent") if p.get("required")
+                    else paint(f"default {p['default']}", "grey") if "default" in p else paint("optional", "grey"))
+            print(f"    {paint(p['name'], 'cyan'):<24} {flag}  {p.get('description', '')}")
+    hint("platformctl create <golden-path> key=value ...")
+
+
+def show_supply_chain(result: dict[str, Any]) -> None:
+    if result.get("status") == "unknown":
+        print(f"  {dot('unknown')} {result.get('reason', 'No supply chain evidence.')}")
+        return
+    counts, sbom = result.get("counts", {}), result.get("sbom") or {}
+    heading(result["service"], f"supply chain of main at {str(result.get('sourceCommit'))[:12]}")
+    print(f"  {badge(result['status'])}  {sbom.get('components', '?')} components, "
+          f"{result.get('fixable', 0)} vulnerabilities with a fix")
+    print("  " + "  ".join(paint(f"{counts.get(level, 0)} {level.lower()}", color)
+                           for level, color in (("CRITICAL", "red"), ("HIGH", "accent"), ("MEDIUM", "yellow"),
+                                                ("LOW", "grey"))))
+    serious = [f for f in result.get("findings", []) if f["severity"] in ("CRITICAL", "HIGH")]
+    if serious:
+        print()
+        table(["severity", "vulnerability", "package", "installed", "fixed in", ""],
+              [[paint(f["severity"], "red" if f["severity"] == "CRITICAL" else "accent"), f["id"], f["package"],
+                f["installed"], f.get("fixed") or paint("no fix", "grey"),
+                paint("blocks", "red", "bold") if f.get("blocking") else ""] for f in serious])
+    fields([("SBOM", link(sbom.get("url", "")))])
+    if result.get("fixable"):
+        hint(f"platformctl agent run vulnerability-fix repository={result['service']}")
+
+
+def show_component(result: dict[str, Any]) -> None:
+    heading("Who uses it", f"{len(result['services'])} of {result['searchedServices']} services of your teams")
+    table(["", "service", "team", "component", "version", "known vulnerabilities"],
+          [[dot("failed" if s["vulnerabilities"] else "ok"), paint(s["service"], "bold"), chip(s["team"]),
+            s["component"], s["version"], ", ".join(s["vulnerabilities"]) or paint("none", "grey")]
+           for s in result["services"]])
+    if result["withoutEvidence"]:
+        note(f"Without SBOM yet: {', '.join(result['withoutEvidence'])}")
+
+
+def show_agents(agents: list[dict[str, Any]]) -> None:
+    heading("Platform agents", "work the platform does for your teams; a person decides on the result")
+    for a in agents:
+        output = "pull request" if a["output"] == "pull-request" else a["output"]
+        where = " in the platform repository" if a.get("target") == "platform" else ""
+        print(f"\n  {paint(a['title'], 'bold')}  {chip(a['name'])}  {paint('→ ' + output + where, 'green')}")
+        print(f"    {paint(a['description'], 'dim')}")
+        for key, p in a["parameters"].items():
+            flag = paint("required", "accent") if p.get("required") else paint("optional", "grey")
+            print(f"    {paint(key, 'cyan')} {flag}  {p.get('description', '')}")
+    hint("platformctl agent run <agent> key=value ... --wait")
+
+
+def show_task(task: dict[str, Any]) -> None:
+    result = task.get("result") or {}
+    usage = result.get("usage") or {}
+    heading(task["task"], f"{task.get('agent')} on {task.get('repository')}")
+    print(f"  {badge(task['status'])}")
+    url = (result.get("pullRequest") or result.get("review") or {}).get("url")
+    fields([("Requested by", task.get("requestedBy")), ("On behalf of", task.get("onBehalfOf")),
+            ("Started", ago(task.get("startedAt"))),
+            ("Result", link(url) if url else "nothing to change" if result.get("output") == "no-changes" else None),
+            ("Verdict", result.get("verdict")),
+            ("Model", ", ".join(usage.get("models") or []) or result.get("model")),
+            ("Cost", f"about {usage['estimatedCostUsd']} USD, {result.get('turns', '?')} turns"
+             if usage.get("estimatedCostUsd") is not None else None)])
+    if result.get("error"):
+        print(f"  {paint(result['error'], 'red')}")
+    if result.get("summary"):
+        print()
+        for line in result["summary"].splitlines()[:25]:
+            print(f"  {paint('│', 'grey')} {line}")
+    if task["status"] == "running":
+        hint(f"platformctl agent status {task['task']}   (or agent run ... --wait)")
+
+
+def show_tasks(tasks: list[dict[str, Any]]) -> None:
+    heading("Agent tasks", "on the repositories of your teams")
+    if not tasks:
+        note("No tasks yet: platformctl agents")
+        return
+    rows = []
+    for t in tasks:
+        result = t.get("result") or {}
+        url = (result.get("pullRequest") or result.get("review") or {}).get("url")
+        rows.append([dot(t["status"]), paint(t["task"], "bold"), t["repository"], t["requestedBy"].split("/")[-1],
+                     ago(t.get("startedAt")), link(url) if url else paint(result.get("error", "")[:60], "red")])
+    table(["", "task", "repository", "by", "started", "result"], rows)
+
+
+def show_approvals(listed: list[dict[str, Any]], everything: bool, header: bool = True) -> None:
+    if header:
+        heading("Approvals", "agents' requests of your teams" if everything else "waiting for a person")
+    if not listed:
+        note("Nothing waiting for a person." if not everything else "No approval requests.")
+        return
+    rows = []
+    for a in listed:
+        request = a.get("request") or {}
+        agent = (a.get("agent") or "?") + (f" for {a['on_behalf_of']}" if a.get("on_behalf_of") else "")
+        if a["status"] == "pending":
+            decision = paint("you can decide", "green") if a.get("can_decide") else paint(
+                f"not you: {a.get('cannot_decide_reason')}", "grey")
+        else:
+            decision = f"by {a.get('decided_by')}"
+        rows.append([dot(a["status"]), paint(a["id"], "bold"), chip(a.get("team") or "-"), agent,
+                     f"{request.get('kind', 'Environment')} {request.get('name')} ({request.get('size', '-')})",
+                     decision])
+    table(["", "request", "team", "asked by", "what", "decision"], rows)
+    if any(a.get("can_decide") for a in listed):
+        hint('platformctl approve <request> --note "why"   ·   platformctl reject <request> --note "why"')
 
 if __name__ == "__main__":
     main(sys.argv[1:])

@@ -16,7 +16,7 @@ def test_create_sends_the_parameters_not_who_asks(monkeypatch, capsys):
     sent = []
     monkeypatch.setattr(platformctl, "call", lambda method, path, body=None: sent.append((method, path, body))
                         or {"status": "created"})
-    platformctl.main(["create", "spring-service", "name=loyalty-points", "description=Loyalty points"])
+    platformctl.main(["--json", "create", "spring-service", "name=loyalty-points", "description=Loyalty points"])
     # Who asks comes from the token.
     assert sent == [("POST", "/v1/golden-paths/spring-service/repositories", {
         "parameters": {"name": "loyalty-points", "description": "Loyalty points"}})]
@@ -136,5 +136,5 @@ def test_supply_chain_and_component(monkeypatch, capsys):
     platformctl.main(["supply-chain", "notifications-service"])
     platformctl.main(["component", "commons-text"])
     out = capsys.readouterr().out
-    assert "1 critical, 1 high" in out and "CVE-2022-42889" in out and "[blocks]" in out
-    assert "1 of 3 services of your teams use it. Without SBOM yet: legacy-orders-service." in out
+    assert "1 critical  1 high" in out and "CVE-2022-42889" in out and "blocks" in out
+    assert "1 of 3 services of your teams" in out and "Without SBOM yet: legacy-orders-service" in out
