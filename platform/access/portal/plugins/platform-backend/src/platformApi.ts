@@ -52,7 +52,8 @@ export type AgentTask = {
     title?: string;
     summary?: string;
     error?: string;
-    usage?: { estimatedCostUsd?: number; inputTokens?: number; outputTokens?: number };
+    model?: string;
+    usage?: { estimatedCostUsd?: number; inputTokens?: number; outputTokens?: number; models?: string[] };
   };
 };
 

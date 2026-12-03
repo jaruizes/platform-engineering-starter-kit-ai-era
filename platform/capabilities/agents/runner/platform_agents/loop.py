@@ -37,6 +37,12 @@ class Usage:
     output_tokens: int = 0
     cache_read_tokens: int = 0
     cache_write_tokens: int = 0
+    # The models that answered, in order (with server-side fallback another model may answer a turn).
+    models: list[str] = field(default_factory=list)
+
+    def served_by(self, model: str | None) -> None:
+        if model and model not in self.models:
+            self.models.append(model)
 
     def add(self, usage: Any) -> None:
         self.input_tokens += getattr(usage, "input_tokens", 0) or 0
@@ -50,7 +56,7 @@ class Usage:
                 + self.cache_write_tokens * PRICES["cache_write"]) / 1_000_000
         return {"inputTokens": self.input_tokens, "outputTokens": self.output_tokens,
                 "cacheReadTokens": self.cache_read_tokens, "cacheWriteTokens": self.cache_write_tokens,
-                "estimatedCostUsd": round(cost, 3)}
+                "estimatedCostUsd": round(cost, 3), "models": list(self.models)}
 
 
 @dataclass
@@ -145,10 +151,12 @@ def run(client: Any, definition: AgentDefinition, workspace: Workspace, system: 
     if first_party:
         # If the model declines, the API retries on another model in the same call.
         params.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    log(f"Model: {model}" + (" (Anthropic API)" if first_party else " (Amazon Bedrock)"))
     reminders = 0
     for turn in range(1, definition.max_turns + 1):
         response = client.beta.messages.create(messages=messages, **params)
         usage.add(response.usage)
+        usage.served_by(getattr(response, "model", None))
         messages.append({"role": "assistant", "content": response.content})
         if response.stop_reason == "refusal":
             raise AgentFailed("The model declined this task.")

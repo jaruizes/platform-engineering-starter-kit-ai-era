@@ -300,7 +300,8 @@ def main(argv: list[str] | None = None) -> None:
         for t in call("GET", "/v1/agent-tasks"):
             result = t.get("result") or {}
             link = (result.get("pullRequest") or result.get("review") or {}).get("url") or result.get("error", "")
-            print(f"{t['task']:28} {t['status']:10} {t['repository']:26} {t['requestedBy']:24} {link}")
+            model = ", ".join((result.get("usage") or {}).get("models") or []) or result.get("model") or ""
+            print(f"{t['task']:28} {t['status']:10} {t['repository']:26} {t['requestedBy']:24} {model:18} {link}")
     elif args.command == "approvals":
         listed = call("GET", "/v1/approvals" + ("" if args.all else "?status=pending"))
         if not listed:

@@ -144,6 +144,7 @@ def footer(definition: AgentDefinition, task_id: str, outcome: Outcome) -> str:
             f"{os.environ.get('AGENT_REQUESTED_BY', 'a person')}. "
             + ("The pipeline builds this pull request; a person reviews and merges it. "
                if outcome.output == "pull-request" else "A person decides; this agent never approves. ")
+            + f"Model {', '.join(usage['models']) or 'unknown'}; "
             + f"{outcome.turns} turns, {usage['inputTokens'] + usage['outputTokens']:,} tokens, "
               f"about {usage['estimatedCostUsd']} USD._")
 
@@ -204,7 +205,7 @@ def run_task(definition: AgentDefinition, parameters: dict[str, Any], task_id: s
                        log=lambda line: print(line, flush=True))
     result = deliver(git, definition, values, checkout, base, task_id, outcome)
     summary = outcome.summary if len(outcome.summary) <= MAX_SUMMARY else outcome.summary[:MAX_SUMMARY] + "..."
-    return {**result, "title": outcome.title, "summary": summary, "turns": outcome.turns,
+    return {**result, "title": outcome.title, "summary": summary, "turns": outcome.turns, "model": model,
             "usage": outcome.usage.describe()}
 
 

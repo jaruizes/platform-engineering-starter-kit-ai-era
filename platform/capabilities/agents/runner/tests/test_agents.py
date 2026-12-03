@@ -86,7 +86,7 @@ def block(kind, **fields):
 
 
 def response(*content, stop="tool_use"):
-    return SimpleNamespace(content=list(content), stop_reason=stop,
+    return SimpleNamespace(content=list(content), stop_reason=stop, model="claude-opus-5-5",
                            usage=SimpleNamespace(input_tokens=1000, output_tokens=200, cache_read_input_tokens=500,
                                                  cache_creation_input_tokens=0))
 
@@ -125,6 +125,7 @@ def test_the_loop_runs_tools_until_the_agent_opens_the_pull_request(repo):
     assert {t["name"] for t in first["tools"]} == {"list_files", "read_file", "search", "write_file", "delete_file",
                                                     "open_pull_request"}
     assert outcome.usage.describe()["inputTokens"] == 3000
+    assert outcome.usage.describe()["models"] == ["claude-opus-5-5"]
 
 
 def test_the_review_agent_has_no_write_tools_and_ends_with_a_review(repo):
@@ -181,6 +182,7 @@ def test_a_pull_request_on_its_own_branch_never_on_main(repo, monkeypatch):
     assert branch != "main" and "Requested-by: claude-code for marta" in message
     assert author == ("Version upgrade agent", "version-upgrade@agents.starterkit.local")
     assert "requested by claude-code for marta" in git.pulls[0][4]
+    assert "Model unknown" in git.pulls[0][4]
 
 
 def test_no_pull_request_without_changes(repo):

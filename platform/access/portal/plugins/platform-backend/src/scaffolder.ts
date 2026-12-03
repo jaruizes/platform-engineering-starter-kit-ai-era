@@ -320,7 +320,9 @@ export function createAgentRunAction(api: PlatformApiClient, options = { pollMs:
       ctx.logger.info(
         result.output === 'no-changes'
           ? 'The agent found nothing to change.'
-          : `Done: ${url} (about ${result.usage?.estimatedCostUsd ?? '?'} USD of model tokens).`,
+          : `Done: ${url} (model ${result.usage?.models?.join(', ') || result.model || '?'}, about ${
+              result.usage?.estimatedCostUsd ?? '?'
+            } USD of model tokens).`,
       );
     },
   });
