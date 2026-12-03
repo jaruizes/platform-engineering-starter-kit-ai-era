@@ -120,8 +120,11 @@ load_image() {
   local image="$1" context="$2" build_args="${3:-}" flags="" id tagged node
   if [[ -n "$IMAGE_REGISTRY" ]]; then
     tagged="$IMAGE_REGISTRY/$(basename "${image%:*}"):$(date +%Y%m%d%H%M%S)"
+    # A failed push must stop the installation: otherwise the pods point to
+    # an image that is not in the registry and wait forever to pull it.
     docker buildx build --provenance=false --sbom=false ${IMAGE_PLATFORM:+--platform "$IMAGE_PLATFORM"} \
-      -t "$tagged" $build_args --push "$context" >&2
+      -t "$tagged" $build_args --push "$context" >&2 \
+      || { echo "Could not build or push $tagged (does its repository exist in the registry?)" >&2; return 1; }
     echo "$tagged"
     return
   fi

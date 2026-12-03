@@ -133,7 +133,7 @@ resource "aws_iam_role_policy_attachment" "ebs_csi" {
 resource "aws_ecr_repository" "images" {
   # The platform's own images, and the images the pipelines build for the
   # services (one repository, a tag per service and commit).
-  for_each = toset(["platform-mcp", "platform-api", "portal", "ci-runner", "services"])
+  for_each = toset(["platform-mcp", "platform-api", "platform-agent", "portal", "ci-runner", "services"])
 
   name                 = "${var.name}/${each.key}"
   image_tag_mutability = "MUTABLE"
