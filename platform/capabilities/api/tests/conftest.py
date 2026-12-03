@@ -194,6 +194,26 @@ class FakeQuality:
     def quality_status(self, service):
         return {"service": service, "status": "passed"}
 
+    evidence = {
+        "orders-service": {"status": "failed", "sourceCommit": "abc", "components": [
+            {"group": "org.apache.commons", "name": "commons-text", "version": "1.9",
+             "purl": "pkg:maven/org.apache.commons/commons-text@1.9"}],
+            "findings": [{"id": "CVE-2022-42889", "package": "org.apache.commons:commons-text", "installed": "1.9",
+                          "fixed": "1.10.0", "severity": "CRITICAL", "blocking": True}]},
+        "billing": {"status": "passed", "sourceCommit": "def", "components": [
+            {"group": "org.apache.commons", "name": "commons-text", "version": "1.12.0",
+             "purl": "pkg:maven/org.apache.commons/commons-text@1.12.0"}], "findings": []},
+    }
+
+    def supply_chain_evidence(self, service):
+        return self.evidence.get(service)
+
+    def supply_chain_status(self, service):
+        return {"service": service, "status": self.evidence[service]["status"]}
+
+    def service_repositories(self):
+        return ["billing", "legacy-docs", "orders-service"]
+
 
 class FakeDelivery:
     def status(self, name, environment, kind):

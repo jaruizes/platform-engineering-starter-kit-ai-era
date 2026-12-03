@@ -31,6 +31,8 @@ class AgentDefinition:
     effort: str = "high"
     max_turns: int = 60
     guardrails: tuple[dict[str, str], ...] = field(default_factory=tuple)
+    # Evidence the runner adds to the task: "supply-chain" (required) or "supply-chain:optional".
+    context: tuple[str, ...] = ()
 
     def values(self, given: dict[str, Any]) -> dict[str, Any]:
         """The parameters of a task, with the defaults of the definition."""
@@ -64,6 +66,7 @@ def load(directory: Path) -> AgentDefinition:
         effort=str(model.get("effort", "high")),
         max_turns=int(model.get("maxTurns", 60)),
         guardrails=tuple(spec.get("guardrails") or ()),
+        context=tuple(str(c) for c in spec.get("context") or ()),
     )
 
 

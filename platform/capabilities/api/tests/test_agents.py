@@ -14,7 +14,7 @@ P = "platform.starterkit.dev/"
 
 def test_the_platform_offers_its_agents_to_people_and_agents(platform):
     offered = {a["name"]: a for a in platform.list_agents()}
-    assert set(offered) == {"api-docs", "pr-review", "version-upgrade"}
+    assert set(offered) == {"api-docs", "pr-review", "version-upgrade", "vulnerability-fix"}
     assert offered["pr-review"]["output"] == "review"
     assert offered["pr-review"]["parameters"]["pullRequest"]["type"] == "integer"
     assert any(g.startswith("GR-1: Never approves") for g in offered["pr-review"]["guardrails"])
@@ -61,10 +61,20 @@ def test_parameters_are_checked_before_anything_runs(platform):
         ("pr-review", {"repository": "legacy-orders-service", "pullRequest": "two"}, "must be a number"),
         ("api-docs", {"repository": "a b"}, "name of a repository"),
         ("api-docs", {"repository": "shipments-service", "rm": "-rf"}, "no parameter rm"),
+        ("vulnerability-fix", {"repository": "shipments-service", "minimumSeverity": "urgent"}, "must be one of"),
     ]:
         with pytest.raises(InvalidRequest, match=error):
             platform.run_agent(MARTA, agent, parameters)
     assert platform.cluster.jobs == {}
+
+
+def test_the_remediation_agent_takes_a_severity_in_any_case(platform):
+    result = platform.run_agent(MARTA, "vulnerability-fix", {"repository": "shipments-service",
+                                                              "minimumSeverity": "critical"})
+    manifest, _ = platform.cluster.jobs[result["task"]]
+    env = {e["name"]: e.get("value") for e in manifest["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert json.loads(env["AGENT_PARAMETERS"]) == {"repository": "shipments-service", "minimumSeverity": "CRITICAL"}
+    assert platform.list_agents()[-1]["parameters"]["minimumSeverity"]["enum"][0] == "CRITICAL"
 
 
 def test_tasks_report_their_result_only_to_the_teams_that_can_read_them(platform):

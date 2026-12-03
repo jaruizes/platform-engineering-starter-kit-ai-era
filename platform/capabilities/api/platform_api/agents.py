@@ -49,7 +49,7 @@ class PlatformAgent:
         return {
             "name": self.name, "kind": "PlatformAgent", "title": self.title, "description": self.description,
             "output": self.output, "stage": self.stage, "costNote": self.cost_note,
-            "parameters": {k: {key: v[key] for key in ("description", "required", "type", "default") if key in v}
+            "parameters": {k: {key: v[key] for key in ("description", "required", "type", "default", "enum") if key in v}
                            for k, v in self.parameters.items()},
             "guardrails": [f"{g['id']}: {g['rule']}" for g in self.guardrails],
             "howToRequest": f"run_platform_agent(agent='{self.name}', parameters={{...}}), or "
@@ -86,6 +86,10 @@ class PlatformAgent:
                         raise InvalidRequest(f"{key} must be the name of a repository, for example orders-service.")
                 elif len(value) > 2000:
                     raise InvalidRequest(f"{key} is too long (2000 characters at most).")
+                if spec.get("enum"):
+                    value = value.upper() if value.upper() in spec["enum"] else value
+                    if value not in spec["enum"]:
+                        raise InvalidRequest(f"{key} must be one of {', '.join(spec['enum'])}.")
             values[key] = value
         return values
 

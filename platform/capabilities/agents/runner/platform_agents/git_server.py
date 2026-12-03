@@ -88,6 +88,10 @@ class GitServer:
     def repository(self, repository: str) -> dict[str, Any]:
         return self._request("GET", self._repo(repository))
 
+    def raw_file(self, repository: str, path: str, ref: str) -> str | None:
+        """A file of a branch, or None if the branch or the file does not exist."""
+        return self._request("GET", f"{self._repo(repository)}/raw/{quote(path)}?ref={quote(ref, safe='')}", raw=True)
+
     def clone(self, repository: str, target: Path, ref: str | None = None) -> None:
         self.git(target.parent, "clone", "-q", "--depth", "50", *(["--branch", ref] if ref else []),
                  self._remote(repository), target.name)

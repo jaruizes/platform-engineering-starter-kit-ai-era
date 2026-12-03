@@ -10,7 +10,8 @@ is something a person decides on: a pull request or a review.
 |---|---|---|---|
 | [`version-upgrade`](version-upgrade) | Pull request | Upgrades Java, Spring Boot and libraries, with the code changes they need | `legacy-orders-service` |
 | [`api-docs`](api-docs) | Pull request | OpenAPI and AsyncAPI contracts, a guide and the catalog entries, from the code | `shipments-service` |
-| [`pr-review`](pr-review) | Review on the pull request | Bugs, security, compatibility and tests, against the engineering standards | the pull request of `version-upgrade` |
+| [`pr-review`](pr-review) | Review on the pull request | Bugs, security, compatibility and tests, against the engineering standards; with focus `security`, the OWASP Top 10 and the SBOM scan | the pull request of `version-upgrade` or `vulnerability-fix` |
+| [`vulnerability-fix`](vulnerability-fix) | Pull request | Fixes the known vulnerabilities the pipeline found in the SBOM, with the smallest change and a table of each fix | `notifications-service` |
 
 Coming soon in Self Service: the test agent and the DevOps agent, and for
 applications, AI gateway access and a knowledge base.
@@ -38,7 +39,9 @@ their agent (MCP) ────────────┘   checks who asks     
    the [runner](runner) image. The Job carries who asked and for whom in its
    annotations, and mounts only that agent's Git server account and the model
    access.
-3. **Work.** The runner clones the repository and runs Claude with a few tools
+3. **Work.** The runner clones the repository, adds the evidence the agent
+   needs (`spec.context`: the supply chain evidence of the default branch for
+   `vulnerability-fix`, and for `pr-review` when there is one) and runs Claude with a few tools
    over the checkout: list, read, search and, for agents that change code,
    write and delete files. No shell, no network, no Git, no Kubernetes for the
    model. The agent ends by calling `open_pull_request` or `submit_review`.
@@ -59,6 +62,7 @@ and none of them depends on the model behaving:
 |---|---|
 | Only the repository's owner team (or platform-team) can run an agent on it | Platform API ([`service.py`](../api/platform_api/service.py)) |
 | The agent never pushes to the default branch and never merges | The runner pushes only `agent/<name>-<task>` ([`run.py`](runner/platform_agents/run.py)); the model has no Git |
+| The remediation agent fixes vulnerabilities, it cannot hide them: it cannot change the gate, its policy, the pipeline or `.trivyignore` | `protectedPaths` in its `agent.yaml`, refused by [`workspace.py`](runner/platform_agents/workspace.py); the pipeline scans its pull request again |
 | The review agent never approves | Its output tool only allows `comment` or `request_changes`; its Git account cannot push code |
 | Paths outside the repository, `.git` and each agent's `protectedPaths` are refused; at most `maxChangedFiles` files | [`workspace.py`](runner/platform_agents/workspace.py) |
 | Each agent has its own Git account: `agent-<name>` in team `agents-authors` (push branches, pull requests) or `agents-reviewers` (read code, review) | [`deploy/create-agent-accounts.sh`](deploy/create-agent-accounts.sh) |
@@ -97,7 +101,14 @@ platformctl.py agent run version-upgrade repository=legacy-orders-service
 platformctl.py agent status version-upgrade-<task>     # a few minutes: the pull request
 platformctl.py agent run pr-review repository=legacy-orders-service pullRequest=1
 platformctl.py agent run api-docs repository=shipments-service
+platformctl.py supply-chain notifications-service          # what the pipeline found in its SBOM
+platformctl.py agent run vulnerability-fix repository=notifications-service
+platformctl.py agent run pr-review repository=notifications-service pullRequest=1 focus=security
 ```
+
+The vulnerabilities come from the supply chain gate of the pipeline
+([`quality/supply-chain`](../quality/supply-chain)): SBOM (CycloneDX) and
+scan (Trivy) of every push to main, on the branch `platform-supply-chain-evidence`.
 
 Or in the portal, **Self Service → AI agents for your repositories**, or ask your
 agent: *"Ask the platform's version upgrade agent to upgrade legacy-orders-service

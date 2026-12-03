@@ -36,6 +36,16 @@ export const serviceQualityCard = EntityCardBlueprint.make({
   },
 });
 
+/** SBOM and known vulnerabilities of the service, from its pipeline's supply chain gate. */
+export const serviceSupplyChainCard = EntityCardBlueprint.make({
+  name: 'service-supply-chain',
+  params: {
+    filter: { kind: 'Component', 'spec.type': 'service' },
+    loader: () =>
+      import('./components/ServiceSupplyChainCard').then(m => <m.ServiceSupplyChainCard />),
+  },
+});
+
 export const platformPlugin = createFrontendPlugin({
   pluginId: 'platform',
   extensions: [
@@ -44,6 +54,7 @@ export const platformPlugin = createFrontendPlugin({
     aiPlatformPage,
     platformRequestCard,
     serviceQualityCard,
+    serviceSupplyChainCard,
   ],
   routes: {
     root: rootRouteRef,

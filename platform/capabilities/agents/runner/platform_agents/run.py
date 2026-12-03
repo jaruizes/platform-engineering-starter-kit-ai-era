@@ -1,7 +1,7 @@
 """Runs one task of a platform agent: the container of a Kubernetes Job that
 the platform API creates when a person or an agent asks for it.
 
-    AGENT_NAME          version-upgrade, api-docs, pr-review...
+    AGENT_NAME          version-upgrade, api-docs, pr-review, vulnerability-fix...
     AGENT_PARAMETERS    the task's parameters, JSON (already checked by the platform API)
     AGENT_TASK_ID       the task id, in the branch name and the pull request
     AGENT_REQUESTED_BY  who asked (person, or agent for person), for the record
@@ -63,12 +63,74 @@ def model_client() -> tuple[Any, str, bool]:
     return anthropic.Anthropic(), os.environ.get("AGENT_MODEL", loop.DEFAULT_MODEL), True
 
 
+SUPPLY_CHAIN_BRANCH = "platform-supply-chain-evidence"
+SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
+
+
+def supply_chain_context(evidence: dict[str, Any], values: dict[str, Any]) -> str:
+    """The supply chain evidence of the default branch, as the agent reads it: the findings it is about."""
+    findings = evidence.get("findings") or []
+    wanted = {v.strip().upper() for v in str(values.get("vulnerabilities") or "").replace(";", ",").split(",")
+              if v.strip()}
+    if wanted:
+        selected = [f for f in findings if str(f.get("id", "")).upper() in wanted]
+        missing = sorted(wanted - {str(f.get("id", "")).upper() for f in findings})
+    else:
+        minimum = str(values.get("minimumSeverity") or "LOW").upper()
+        limit = SEVERITIES.index(minimum) if minimum in SEVERITIES else len(SEVERITIES) - 1
+        selected = [f for f in findings if SEVERITIES.index(f.get("severity", "UNKNOWN")
+                                                            if f.get("severity") in SEVERITIES else "UNKNOWN") <= limit]
+        if "minimumSeverity" in values:
+            selected = [f for f in selected if f.get("fixed")]
+        missing = []
+    counts = evidence.get("counts") or {}
+    lines = ["", "Supply chain evidence of the default branch (SBOM scanned by the pipeline's gate):",
+             f"- Commit: {evidence.get('sourceCommit') or 'unknown'}; gate: {evidence.get('status', 'unknown')}; "
+             f"SBOM components: {(evidence.get('sbom') or {}).get('components', '?')}.",
+             "- Vulnerabilities: " + ", ".join(f"{counts.get(s, 0)} {s.lower()}" for s in SEVERITIES[:4]) + ".",
+             f"- Blocking policy: {evidence.get('policy') or {}}.", ""]
+    if missing:
+        lines += [f"Not in the evidence (do not fix what you cannot see): {', '.join(missing)}.", ""]
+    if selected:
+        lines += ["| Vulnerability | Severity | Package | Installed | Fixed in | Blocks |", "|---|---|---|---|---|---|"]
+        lines += [f"| {f.get('id')} | {f.get('severity')} | {f.get('package')} | {f.get('installed')} | "
+                  f"{f.get('fixed') or 'no fix'} | {'yes' if f.get('blocking') else 'no'} |" for f in selected[:80]]
+        if len(selected) > 80:
+            lines.append(f"And {len(selected) - 80} more.")
+    else:
+        lines.append("No vulnerabilities match the parameters.")
+    return "\n".join(lines)
+
+
+def load_context(definition: AgentDefinition, git: GitServer, repository: str, values: dict[str, Any]) -> str:
+    """Evidence the platform gives the agent besides the checkout (definition's spec.context)."""
+    parts = []
+    for item in definition.context:
+        name, _, flag = item.partition(":")
+        if name != "supply-chain":
+            raise AgentFailed(f"The {definition.title} asks for an unknown context '{item}'.")
+        text = git.raw_file(repository, ".platform/supply-chain/results.json", SUPPLY_CHAIN_BRANCH)
+        if text is None:
+            if flag == "optional":
+                continue
+            raise AgentFailed(f"{repository} has no supply chain evidence yet: its pipeline publishes it on every "
+                              f"push to main (branch {SUPPLY_CHAIN_BRANCH}). Run the pipeline first.")
+        try:
+            evidence = json.loads(text)
+        except ValueError as err:
+            raise AgentFailed(f"The supply chain evidence of {repository} is not valid JSON: {err}") from err
+        parts.append(supply_chain_context(evidence, values))
+    return "\n".join(parts)
+
+
 def task_message(definition: AgentDefinition, values: dict[str, Any], pull: dict[str, Any] | None,
-                 diff: str | None) -> str:
+                 diff: str | None, context: str = "") -> str:
     lines = [f"Task for the {definition.title}, requested by {os.environ.get('AGENT_REQUESTED_BY', 'a person')}.",
              "", "Parameters:"]
     lines += [f"- {key}: {value}" for key, value in values.items() if value not in (None, "")]
     lines += ["", "The repository is checked out in your workspace."]
+    if context:
+        lines.append(context)
     if pull is not None:
         lines += ["", f"Pull request #{pull['number']}: {pull.get('title', '')}",
                   f"From branch {pull['head']['ref']} into {pull['base']['ref']}, by {pull['user']['login']}.",
@@ -133,11 +195,12 @@ def run_task(definition: AgentDefinition, parameters: dict[str, Any], task_id: s
         if info is None:
             raise AgentFailed(f"There is no repository {repository}.")
         ref = base = info.get("default_branch") or "main"
+    context = load_context(definition, git, repository, values)
     checkout = workdir / "repo"
     git.clone(repository, checkout, ref)
     workspace = Workspace(checkout, definition.write, definition.protected_paths, definition.max_changed_files)
     outcome = loop.run(client, definition, workspace, definition.instructions + PLATFORM_RULES,
-                       task_message(definition, values, pull, diff), model=model, first_party=first_party,
+                       task_message(definition, values, pull, diff, context), model=model, first_party=first_party,
                        log=lambda line: print(line, flush=True))
     result = deliver(git, definition, values, checkout, base, task_id, outcome)
     summary = outcome.summary if len(outcome.summary) <= MAX_SUMMARY else outcome.summary[:MAX_SUMMARY] + "..."

@@ -11,6 +11,7 @@ La demo demuestra dos resultados distintos utilizando **especificaciones de prod
 - [Spec 02 — Acceso Zero-UI](../specs/retail-sales-insights-02-zero-ui.md).
 - [Dataset determinista y valores esperados](../data/README.md).
 - [Guía técnica del presentador](execution-guide.md).
+- [Guía de la demo de agentes de plataforma y cadena de suministro](agents-guide.md): actualización de versiones, revisión de PR, documentación de APIs, SBOM, vulnerabilidades y OWASP.
 - [Usuarios y equipos](users-and-teams.md): con quién iniciar sesión en el portal, `platformctl` y los agentes, y la matriz de pruebas de identidad y aprobaciones.
 
 ## Qué se entrega al agente

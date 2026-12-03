@@ -22,6 +22,8 @@ whichever you use. You sign in once with the platform's identity provider
     platformctl.py agent run version-upgrade repository=legacy-orders-service
     platformctl.py agent run pr-review repository=legacy-orders-service pullRequest=1
     platformctl.py agent status version-upgrade-1a2b3c4d
+    platformctl.py supply-chain notifications-service      # SBOM and known vulnerabilities of main
+    platformctl.py component commons-text                  # which services of your teams use it
 
 For an agent with no OAuth sign-in of its own (Codex), a token for that
 agent, on behalf of the person who signs in:
@@ -209,6 +211,11 @@ def main(argv: list[str] | None = None) -> None:
         decide = commands.add_parser(name, help=text)
         decide.add_argument("id")
         decide.add_argument("--note", default="", help="Why, recorded with the decision")
+    supply_chain = commands.add_parser("supply-chain", help="SBOM and known vulnerabilities of a service")
+    supply_chain.add_argument("service")
+    component = commands.add_parser("component", help="Which services of your teams use a library (from their SBOMs)")
+    component.add_argument("name", help="name or group:name, for example commons-text")
+    component.add_argument("--version")
     commands.add_parser("agents", help="List the platform agents (API docs, version upgrade, PR review...)")
     agent = commands.add_parser("agent", help="Run a platform agent or follow its tasks")
     agent_commands = agent.add_subparsers(dest="agent_command", required=True)
@@ -252,6 +259,29 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"Parameters are key=value: {', '.join(bad)}")
         parameters = dict(p.split("=", 1) for p in args.parameters)
         show(call("POST", f"/v1/golden-paths/{args.golden_path}/repositories", {"parameters": parameters}))
+    elif args.command == "supply-chain":
+        result = call("GET", f"/v1/services/{urllib.parse.quote(args.service)}/supply-chain")
+        if result.get("status") == "unknown":
+            print(result.get("reason", "No supply chain evidence."))
+            return
+        counts = result.get("counts", {})
+        print(f"{result['service']}: {result['status']} at {str(result.get('sourceCommit'))[:12]}. "
+              f"{(result.get('sbom') or {}).get('components', '?')} components; "
+              f"{counts.get('CRITICAL', 0)} critical, {counts.get('HIGH', 0)} high, {counts.get('MEDIUM', 0)} medium, "
+              f"{counts.get('LOW', 0)} low; {result.get('fixable', 0)} with a fix.")
+        print(f"SBOM: {(result.get('sbom') or {}).get('url', '-')}")
+        for f in result.get("findings", []):
+            if f["severity"] in ("CRITICAL", "HIGH"):
+                print(f"  {f['severity']:8} {f['id']:20} {f['package']} {f['installed']} -> {f.get('fixed') or 'no fix'}"
+                      f"{'  [blocks]' if f.get('blocking') else ''}")
+    elif args.command == "component":
+        query = urllib.parse.urlencode({"name": args.name, **({"version": args.version} if args.version else {})})
+        result = call("GET", f"/v1/components?{query}")
+        for s in result["services"]:
+            vulnerabilities = ", ".join(s["vulnerabilities"]) or "no known vulnerabilities"
+            print(f"{s['service']:28} {s['team']:14} {s['component']} {s['version']}  {vulnerabilities}")
+        print(f"{len(result['services'])} of {result['searchedServices']} services of your teams use it."
+              + (f" Without SBOM yet: {', '.join(result['withoutEvidence'])}." if result["withoutEvidence"] else ""))
     elif args.command == "agents":
         for a in call("GET", "/v1/agents"):
             print(f"{a['name']}: {a['title']} ({a['output']}). {a['description']}")

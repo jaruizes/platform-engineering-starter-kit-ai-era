@@ -1,0 +1,57 @@
+# Builds and tests every push and pull request on the platform runner, then
+# checks the supply chain: the SBOM of what the service is made of
+# (CycloneDX) and the known vulnerabilities in it (Trivy), with the gate of
+# .platform/supply-chain. On main the evidence goes to the branch
+# platform-supply-chain-evidence, where the platform API, the portal and the
+# vulnerability remediation agent read it; a pull request is compared with it.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  build:
+    runs-on: platform
+    steps:
+      - name: Check out
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          find . -mindepth 1 -delete
+          git clone -q "http://pipeline:${TOKEN}@${{ vars.PLATFORM_GIT_HOST }}/${GITHUB_REPOSITORY}.git" .
+          # Pull requests: their heads too, so the commit under test is there.
+          git fetch -q origin '+refs/pull/*/head:refs/remotes/origin/pull/*' || true
+          git checkout -q "$GITHUB_SHA"
+
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      - name: SBOM (CycloneDX) and vulnerability scan (Trivy)
+        run: |
+          ./mvnw -B -ntp -q org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom \
+            -DoutputFormat=json -DoutputName=bom
+          trivy sbom --quiet --scanners vuln --format json --output target/vulnerabilities.json target/bom.json
+
+      - name: Supply chain gate
+        run: |
+          baseline=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] \
+            && git fetch -q origin platform-supply-chain-evidence 2>/dev/null \
+            && git show FETCH_HEAD:.platform/supply-chain/results.json > target/baseline.json 2>/dev/null; then
+            baseline="--baseline target/baseline.json"
+          fi
+          python3 .platform/supply-chain/gate.py --sbom target/bom.json --scan target/vulnerabilities.json $baseline
+
+      - name: Publish the SBOM and the scan of main
+        if: always() && github.event_name == 'push'
+        run: |
+          [ -f .platform/supply-chain/results.json ] || { echo "No supply chain evidence was generated."; exit 0; }
+          evidence="$(mktemp -d)"
+          git worktree add -q --detach "$evidence" HEAD
+          cp .platform/supply-chain/results.json "$evidence/.platform/supply-chain/results.json"
+          cp target/bom.json "$evidence/.platform/supply-chain/sbom.cdx.json"
+          git -C "$evidence" add -f .platform/supply-chain/results.json .platform/supply-chain/sbom.cdx.json
+          git -C "$evidence" -c user.name="Platform supply chain gate" -c user.email=supply-chain@starterkit.local \
+            commit -q -m "Supply chain evidence for $GITHUB_SHA"
+          git -C "$evidence" push -q --force origin HEAD:platform-supply-chain-evidence
+          git worktree remove --force "$evidence"

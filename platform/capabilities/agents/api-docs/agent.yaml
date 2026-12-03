@@ -24,7 +24,7 @@ spec:
   permissions:
     write: true
     # Documentation only: never the code, the build or the pipeline.
-    protectedPaths: [".gitea/**", ".github/**", "src/main/**", "src/test/**", "pom.xml", "build.gradle", "Dockerfile"]
+    protectedPaths: [".platform/**", ".gitea/**", ".github/**", "src/main/**", "src/test/**", "pom.xml", "build.gradle", "Dockerfile"]
     maxChangedFiles: 15
   model:
     effort: high

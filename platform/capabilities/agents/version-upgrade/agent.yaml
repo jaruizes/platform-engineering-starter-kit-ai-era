@@ -30,8 +30,9 @@ spec:
   permissions:
     # It edits files, always on a branch of its own.
     write: true
-    # The pipeline may need the new Java version, so it may change it.
-    protectedPaths: []
+    # The pipeline may need the new Java version, so it may change it; the
+    # platform's gates (.platform) and ignore files are not its to change.
+    protectedPaths: [".platform/**", ".trivyignore", "**/.trivyignore"]
     maxChangedFiles: 60
   model:
     effort: high

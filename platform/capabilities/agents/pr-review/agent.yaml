@@ -23,8 +23,14 @@ spec:
       required: true
       type: integer
     focus:
-      description: What to look at especially, in plain words. Empty for a complete review.
+      description: >-
+        What to look at especially, in plain words. "security" reviews it
+        against the OWASP Top 10 and the supply chain evidence. Empty for a
+        complete review.
       default: ""
+  # The supply chain evidence of the default branch, when there is one, to
+  # compare the pull request's dependencies with.
+  context: ["supply-chain:optional"]
   permissions:
     # Reads the repository at the head of the pull request; writes nothing.
     write: false

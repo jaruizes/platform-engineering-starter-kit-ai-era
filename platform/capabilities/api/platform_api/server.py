@@ -12,6 +12,8 @@
     POST   /v1/environments/{name}/services             {"name", "image", "replicas"}
     GET    /v1/environments/{env}/services/{name}/status[?kind=App]
     GET    /v1/services/{name}/quality
+    GET    /v1/services/{name}/supply-chain             SBOM and known vulnerabilities of main
+    GET    /v1/components?name=[&version=]              which services of your teams use a library
     POST   /v1/capabilities/{capability}/requests       {"name", "environment", "parameters"}
     GET    /v1/capabilities/{capability}/requests/{name}[?environment=]
     GET    /v1/approvals[?status=pending]                those of your teams, with canDecide
@@ -152,6 +154,13 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
     async def quality_status(request: Request, who) -> Any:
         return await call(platform.quality_status, who, request.path_params["name"])
 
+    async def supply_chain_status(request: Request, who) -> Any:
+        return await call(platform.supply_chain_status, who, request.path_params["name"])
+
+    async def find_component(request: Request, who) -> Any:
+        return await call(platform.find_component, who, request.query_params.get("name") or "",
+                          request.query_params.get("version") or None)
+
     async def request_capability(request: Request, who) -> Any:
         data = await body(request)
         return await call(platform.request_capability, who, request.path_params["capability"],
@@ -204,6 +213,8 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
         Route("/v1/environments/{name}/services", handle(deploy_service, 201), methods=["POST"]),
         Route("/v1/environments/{environment}/services/{name}/status", handle(service_status), methods=["GET"]),
         Route("/v1/services/{name}/quality", handle(quality_status), methods=["GET"]),
+        Route("/v1/services/{name}/supply-chain", handle(supply_chain_status), methods=["GET"]),
+        Route("/v1/components", handle(find_component), methods=["GET"]),
         Route("/v1/capabilities/{capability}/requests", handle(request_capability, 201), methods=["POST"]),
         Route("/v1/capabilities/{capability}/requests/{name}", handle(get_capability_request), methods=["GET"]),
         Route("/v1/approvals", handle(list_approvals), methods=["GET"]),

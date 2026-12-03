@@ -37,13 +37,14 @@ mcp = MCPServer(
         "company's Golden Paths, and capabilities such as databases, instead of writing "
         "infrastructure code. Start with list_golden_paths. You act for the person who signed in: whoami shows "
         "their teams, and requests are only allowed for those teams. Use get_quality_status for read-only, "
-        "commit-linked quality evidence and findings. Requests are checked by policy; if one needs human "
+        "commit-linked quality evidence and findings, get_supply_chain_status for a service's SBOM and known "
+        "vulnerabilities, and find_component to know which services use a library (for example after a new CVE). Requests are checked by policy; if one needs human "
         "approval, tell the user and give them the approval id: an approver of the team other than the user decides. When you build a new service, deliver it so "
         "the user can try it: unless they say otherwise, reuse a ready environment of the team or request a "
         "small one for 8 hours. Use create_service for a Spring backend and create_angular_app for an Angular frontend, "
         "then follow deployment with get_service_status. For an existing read-only REST API use create_api_mcp_adapter to publish an API-to-MCP adapter. "
         "The platform also runs its own agents for a team's repositories (list_platform_agents): document APIs, "
-        "upgrade versions, review a pull request. Start one with run_platform_agent and follow it with "
+        "upgrade versions, fix known vulnerabilities, review a pull request (focus security for OWASP). Start one with run_platform_agent and follow it with "
         "get_agent_task; their result is a pull request or a review that a person decides on."
     ),
 )
@@ -107,6 +108,35 @@ def get_quality_status(service: str, ctx: Context | None = None) -> dict[str, An
         service: Service repository name, for example inventory-service.
     """
     return _call(ctx, "GET", f"/v1/services/{api.quote(service, safe='')}/quality")
+
+
+@mcp.tool(
+    title="Get service supply chain status",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+)
+def get_supply_chain_status(service: str, ctx: Context | None = None) -> dict[str, Any]:
+    """Reads the SBOM summary and the known vulnerabilities of a service's main branch, as its pipeline
+    published them (CycloneDX SBOM scanned with Trivy), with the commit and whether the gate passed.
+
+    Args:
+        service: Service repository name, for example notifications-service.
+    """
+    return _call(ctx, "GET", f"/v1/services/{api.quote(service, safe='')}/supply-chain")
+
+
+@mcp.tool(
+    title="Find which services use a library",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+)
+def find_component(name: str, version: str = "", ctx: Context | None = None) -> dict[str, Any]:
+    """Searches the SBOMs of the user's teams' services for a library: which services use it, which
+    version, and the known vulnerabilities of that version there.
+
+    Args:
+        name: Library name or group:name, for example commons-text or org.apache.commons:commons-text.
+        version: Only this version. Empty for any version.
+    """
+    return _call(ctx, "GET", "/v1/components", query={"name": name, **({"version": version} if version else {})})
 
 
 @mcp.tool(title="Request an environment")

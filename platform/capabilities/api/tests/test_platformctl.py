@@ -116,3 +116,25 @@ def test_agent_run_sends_the_parameters(monkeypatch, capsys):
     assert sent == [("POST", "/v1/agents/pr-review/tasks",
                      {"parameters": {"repository": "legacy-orders-service", "pullRequest": "1"}}),
                     ("GET", "/v1/agent-tasks/pr-review-1", None)]
+
+
+def test_supply_chain_and_component(monkeypatch, capsys):
+    answers = {
+        "/v1/services/notifications-service/supply-chain": {
+            "service": "notifications-service", "status": "failed", "sourceCommit": "0123456789abcdef",
+            "sbom": {"components": 48, "url": "http://git/sbom.cdx.json"}, "fixable": 2,
+            "counts": {"CRITICAL": 1, "HIGH": 1},
+            "findings": [{"id": "CVE-2022-42889", "severity": "CRITICAL", "package": "org.apache.commons:commons-text",
+                          "installed": "1.9", "fixed": "1.10.0", "blocking": True}]},
+        "/v1/components?name=commons-text": {
+            "services": [{"service": "notifications-service", "team": "checkout",
+                          "component": "org.apache.commons:commons-text", "version": "1.9",
+                          "vulnerabilities": ["CVE-2022-42889"]}],
+            "searchedServices": 3, "withoutEvidence": ["legacy-orders-service"]},
+    }
+    monkeypatch.setattr(platformctl, "call", lambda method, path, body=None: answers[path])
+    platformctl.main(["supply-chain", "notifications-service"])
+    platformctl.main(["component", "commons-text"])
+    out = capsys.readouterr().out
+    assert "1 critical, 1 high" in out and "CVE-2022-42889" in out and "[blocks]" in out
+    assert "1 of 3 services of your teams use it. Without SBOM yet: legacy-orders-service." in out

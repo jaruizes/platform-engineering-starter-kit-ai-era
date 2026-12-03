@@ -149,6 +149,15 @@ export class PlatformApiClient {
   }
 
   /** The AI Platform page: what the platform is doing, for the person's teams. */
+  /** SBOM summary and known vulnerabilities of a service's main branch; only for the service's team. */
+  supplyChain(token: string, service: string) {
+    return this.call<Record<string, unknown>>(
+      'GET',
+      `/v1/services/${encodeURIComponent(service)}/supply-chain`,
+      token,
+    );
+  }
+
   overview(token: string) {
     return this.call<Record<string, unknown>>('GET', '/v1/overview', token);
   }

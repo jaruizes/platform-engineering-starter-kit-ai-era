@@ -64,3 +64,39 @@ def test_quality_status_adds_read_only_sonar_findings(monkeypatch):
     assert result["sonar"]["sourceCommit"] == "abc"
     assert result["sonar"]["findings"][0]["rule"] == "java:S106"
     assert all(request.get_header("Authorization", "").startswith("Basic ") for request in requests[1:])
+
+
+def test_supply_chain_status_reads_the_evidence_branch(monkeypatch):
+    seen = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return json.dumps({"status": "failed", "sourceCommit": "abc", "counts": {"CRITICAL": 1},
+                               "sbom": {"components": 48}, "findings": [{"id": "CVE-2022-42889"}],
+                               "components": [{"name": "commons-text"}]}).encode()
+
+    def fake(url, timeout):
+        seen.append(url)
+        return Response()
+
+    monkeypatch.setattr(quality, "urlopen", fake)
+    result = quality.supply_chain_status("notifications-service")
+    assert seen[0].endswith("/platform/notifications-service/raw/branch/platform-supply-chain-evidence/"
+                            ".platform/supply-chain/results.json")
+    assert result["status"] == "failed" and result["sbom"]["components"] == 48
+    assert result["sbom"]["url"].endswith("/sbom.cdx.json")
+    assert "components" not in result
+
+
+def test_supply_chain_status_without_evidence_is_unknown(monkeypatch):
+    def missing(url, timeout):
+        raise HTTPError(url, 404, "Not Found", hdrs=None, fp=None)
+
+    monkeypatch.setattr(quality, "urlopen", missing)
+    assert quality.supply_chain_status("orders-service")["status"] == "unknown"

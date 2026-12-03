@@ -100,3 +100,62 @@ def quality_status(service: str) -> dict:
     if sonar is not None:
         result["sonar"] = sonar
     return result
+
+
+# --- Supply chain: SBOM and known vulnerabilities ------------------------------------
+
+SUPPLY_CHAIN_BRANCH = "platform-supply-chain-evidence"
+
+
+def _git_base() -> str:
+    return os.getenv("QUALITY_GIT_URL", "http://gitea.platform-system.svc:3000").rstrip("/")
+
+
+def supply_chain_evidence(service: str) -> dict | None:
+    """The supply chain gate's results.json of the default branch (None if the pipeline never published one)."""
+    if not SERVICE.fullmatch(service):
+        raise ValueError("service must be a lowercase repository name")
+    url = f"{_git_base()}/platform/{service}/raw/branch/{SUPPLY_CHAIN_BRANCH}/.platform/supply-chain/results.json"
+    try:
+        with urlopen(url, timeout=5) as response:
+            return json.loads(response.read())
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise RuntimeError(f"Supply chain evidence request failed with HTTP {error.code}") from error
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise RuntimeError(f"Could not read supply chain evidence: {error}") from error
+
+
+def supply_chain_status(service: str) -> dict:
+    evidence = supply_chain_evidence(service)
+    if evidence is None:
+        return {"service": service, "status": "unknown",
+                "reason": "No supply chain evidence yet: the pipeline publishes it on every push to main."}
+    return {
+        "service": service,
+        "status": evidence.get("status", "unknown"),
+        "sourceCommit": evidence.get("sourceCommit"),
+        "sbom": {**(evidence.get("sbom") or {}),
+                 "url": f"{_git_base()}/platform/{service}/raw/branch/{SUPPLY_CHAIN_BRANCH}/.platform/supply-chain/sbom.cdx.json"},
+        "policy": evidence.get("policy"),
+        "counts": evidence.get("counts", {}),
+        "fixable": evidence.get("fixable", 0),
+        "findings": evidence.get("findings", []),
+    }
+
+
+def service_repositories() -> list[str]:
+    """Names of the repositories of the platform organization."""
+    names, page = [], 1
+    while page <= 20:
+        try:
+            with urlopen(f"{_git_base()}/api/v1/orgs/platform/repos?limit=50&page={page}", timeout=5) as response:
+                batch = json.loads(response.read())
+        except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as error:
+            raise RuntimeError(f"Could not list the repositories: {error}") from error
+        names += [r["name"] for r in batch if isinstance(r, dict) and r.get("name")]
+        if len(batch) < 50:
+            break
+        page += 1
+    return sorted(n for n in names if SERVICE.fullmatch(n))

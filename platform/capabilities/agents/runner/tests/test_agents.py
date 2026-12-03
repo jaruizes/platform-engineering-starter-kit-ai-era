@@ -29,11 +29,15 @@ def repo(tmp_path):
 
 # --- Definitions -------------------------------------------------------------------------------
 
-def test_the_three_agents_are_defined_with_their_guardrails():
-    assert set(AGENTS) == {"api-docs", "pr-review", "version-upgrade"}
+def test_the_agents_are_defined_with_their_guardrails():
+    assert set(AGENTS) == {"api-docs", "pr-review", "version-upgrade", "vulnerability-fix"}
     assert AGENTS["pr-review"].output == "review" and not AGENTS["pr-review"].write
     assert AGENTS["version-upgrade"].output == "pull-request" and AGENTS["version-upgrade"].write
     assert "src/main/**" in AGENTS["api-docs"].protected_paths
+    assert AGENTS["vulnerability-fix"].context == ("supply-chain",)
+    for definition in AGENTS.values():
+        if definition.write:
+            assert ".platform/**" in definition.protected_paths, definition.name
     for definition in AGENTS.values():
         assert definition.parameters["repository"]["required"]
         assert definition.guardrails and definition.instructions.strip()
@@ -207,3 +211,57 @@ def test_without_model_access_the_task_fails_with_what_to_do(monkeypatch, tmp_pa
         run.main()
     result = json.loads(Path(tmp_path / "result").read_text())
     assert result["status"] == "failed" and "platform-agents-model" in result["error"]
+
+
+# --- Supply chain evidence ---------------------------------------------------------------------
+
+EVIDENCE = {"status": "failed", "sourceCommit": "abc123", "sbom": {"components": 48}, "counts": {"CRITICAL": 1, "HIGH": 1, "LOW": 1},
+            "policy": {"blockSeverities": ["CRITICAL"], "onlyWithFix": True},
+            "findings": [
+                {"id": "CVE-2022-42889", "package": "org.apache.commons:commons-text", "installed": "1.9",
+                 "fixed": "1.10.0", "severity": "CRITICAL", "blocking": True},
+                {"id": "CVE-2023-2976", "package": "com.google.guava:guava", "installed": "31.1-jre",
+                 "fixed": "32.0.0-android", "severity": "HIGH", "blocking": False},
+                {"id": "CVE-2020-8908", "package": "com.google.guava:guava", "installed": "31.1-jre",
+                 "fixed": "32.0.0-android", "severity": "LOW", "blocking": False}]}
+
+
+class EvidenceGit:
+    def __init__(self, text):
+        self.text, self.asked = text, []
+
+    def raw_file(self, repository, path, ref):
+        self.asked.append((repository, path, ref))
+        return self.text
+
+
+def test_the_remediation_agent_gets_the_evidence_of_the_default_branch():
+    agent = AGENTS["vulnerability-fix"]
+    git = EvidenceGit(json.dumps(EVIDENCE))
+    context = run.load_context(agent, git, "notifications-service", agent.values({"repository": "notifications-service"}))
+    assert git.asked == [("notifications-service", ".platform/supply-chain/results.json", "platform-supply-chain-evidence")]
+    assert "Commit: abc123" in context
+    assert "| CVE-2022-42889 | CRITICAL | org.apache.commons:commons-text | 1.9 | 1.10.0 | yes |" in context
+    assert "CVE-2023-2976" in context and "CVE-2020-8908" not in context  # minimum severity HIGH
+    chosen = run.load_context(agent, git, "x", agent.values({"repository": "x",
+                                                             "vulnerabilities": "cve-2020-8908, CVE-1999-1"}))
+    assert "CVE-2020-8908" in chosen and "CVE-2022-42889" not in chosen and "CVE-1999-1" in chosen
+    message = run.task_message(agent, {"repository": "x"}, None, None, context)
+    assert "Supply chain evidence" in message
+
+
+def test_without_evidence_the_remediation_fails_and_the_review_goes_on():
+    with pytest.raises(AgentFailed, match="no supply chain evidence"):
+        run.load_context(AGENTS["vulnerability-fix"], EvidenceGit(None), "x", {"repository": "x"})
+    assert run.load_context(AGENTS["pr-review"], EvidenceGit(None), "x", {"repository": "x"}) == ""
+    review = run.load_context(AGENTS["pr-review"], EvidenceGit(json.dumps(EVIDENCE)), "x", {"repository": "x"})
+    assert "CVE-2020-8908" in review  # a review sees every finding
+
+
+def test_the_remediation_agent_cannot_touch_the_gate_or_hide_findings(repo):
+    agent = AGENTS["vulnerability-fix"]
+    ws = Workspace(repo, True, agent.protected_paths, agent.max_changed_files)
+    for path in (".platform/supply-chain/policy.json", ".trivyignore", "sub/.trivyignore", ".gitea/workflows/ci.yaml"):
+        with pytest.raises(Refused):
+            ws.write_file(path, "x")
+    ws.write_file("pom.xml", "<project/>")

@@ -224,6 +224,43 @@ class Platform:
         authz.require_read(identity, owner, f"service {service}")
         return self.quality.quality_status(service)
 
+    def supply_chain_status(self, identity: Identity, service: str) -> dict[str, Any]:
+        """SBOM and known vulnerabilities of a service's default branch, from its pipeline's evidence."""
+        owner = self.quality.owner_team(service)
+        if owner is None:
+            raise NotFound(f"There is no service repository '{service}'.")
+        authz.require_read(identity, owner, f"service {service}")
+        return self.quality.supply_chain_status(service)
+
+    def find_component(self, identity: Identity, component: str, version: str | None = None) -> dict[str, Any]:
+        """Which services of your teams use a library (name, or group:name), from their SBOMs."""
+        component = str(component or "").strip()
+        if not re.match(r"^[A-Za-z0-9][-A-Za-z0-9._:]{0,199}$", component):
+            raise golden_paths.InvalidRequest("component is a library name, or group:name, for example "
+                                              "commons-text or org.apache.commons:commons-text.")
+        version = str(version).strip() if version else None
+        services, searched, without_evidence = [], 0, []
+        for repository in self.quality.service_repositories():
+            owner = self.quality.owner_team(repository)
+            if owner is None or not authz.can_read(identity, owner):
+                continue
+            searched += 1
+            evidence = self.quality.supply_chain_evidence(repository)
+            if evidence is None:
+                without_evidence.append(repository)
+                continue
+            for library in evidence.get("components") or []:
+                full = f"{library.get('group', '')}:{library.get('name', '')}"
+                if component not in (library.get("name"), full) or (version and library.get("version") != version):
+                    continue
+                vulnerabilities = sorted({f["id"] for f in evidence.get("findings") or []
+                                          if f.get("package") == full and f.get("installed") == library.get("version")})
+                services.append({"service": repository, "team": owner, "component": full,
+                                 "version": library.get("version"), "purl": library.get("purl"),
+                                 "vulnerabilities": vulnerabilities, "sourceCommit": evidence.get("sourceCommit")})
+        return {"component": component, "version": version, "services": services,
+                "searchedServices": searched, "withoutEvidence": without_evidence}
+
     # --- Capabilities ----------------------------------------------------------------
 
     def _capability(self, capability: str) -> dict[str, Any]:

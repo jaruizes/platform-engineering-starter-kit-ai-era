@@ -53,6 +53,17 @@ export async function createRouter({
     res.json(result);
   });
 
+  // SBOM and vulnerabilities: through the platform API, which checks the service's team.
+  router.get('/supply-chain/:service', async (req, res) => {
+    await httpAuth.credentials(req, { allow: ['user'] });
+    if (!/^[a-z0-9]([-a-z0-9]{0,38}[a-z0-9])?$/.test(req.params.service)) {
+      throw new InputError('Invalid service name');
+    }
+    await forward(res, () =>
+      api.supplyChain(req.header(PLATFORM_TOKEN_HEADER) ?? '', req.params.service),
+    );
+  });
+
   // The approver is the person whose token this is: the platform API checks
   // the approver role for the team and four eyes, not the portal.
   router.post('/approvals/:id', async (req, res) => {

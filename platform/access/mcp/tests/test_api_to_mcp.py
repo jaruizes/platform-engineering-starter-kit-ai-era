@@ -95,3 +95,14 @@ def test_a_refused_agent_task_says_why(monkeypatch):
     _mock_platform_api(monkeypatch, refuse="Team scope: payments, not checkout")
     result = mcp_server.run_platform_agent("api-docs", {"repository": "shipments-service"}, ctx=Ctx())
     assert result["status"] == "denied" and "not checkout" in result["reason"]
+
+
+def test_supply_chain_tools_read_through_the_platform_api(monkeypatch):
+    calls = _mock_platform_api(monkeypatch)
+    mcp_server.get_supply_chain_status("notifications-service", ctx=Ctx())
+    mcp_server.find_component("org.apache.commons:commons-text", ctx=Ctx())
+    mcp_server.find_component("guava", "31.1-jre", ctx=Ctx())
+    assert [(c[1], c[2], c[4]) for c in calls] == [
+        ("GET", "/v1/services/notifications-service/supply-chain", None),
+        ("GET", "/v1/components", {"name": "org.apache.commons:commons-text"}),
+        ("GET", "/v1/components", {"name": "guava", "version": "31.1-jre"})]

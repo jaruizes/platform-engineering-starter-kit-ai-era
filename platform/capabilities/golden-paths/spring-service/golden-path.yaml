@@ -50,6 +50,7 @@ spec:
   # GitHub-style expressions of the pipeline, not template values.
   copyWithoutTemplating:
     - .gitea/workflows/*
+    - .platform/supply-chain/*
   repository:
     name: ${{ parameters.name }}
     description: ${{ parameters.description }}

@@ -2,7 +2,9 @@
 # push to main it runs the checks, builds the image with Jib and deploys it
 # with GitOps: it writes the image into deploy/spring-service.yaml and Argo CD applies
 # the change to the environment. Changes to deploy/ alone are applied by
-# Argo CD without a new build.
+# Argo CD without a new build. The supply chain gate (SBOM and known
+# vulnerabilities) runs before the image is built: a critical vulnerability
+# with a fix stops the delivery.
 name: deliver
 on:
   push:
@@ -57,6 +59,30 @@ jobs:
           git add .platform/quality/results.json .platform/quality/sonar-status.json
           git commit -m "Quality evidence for $GITHUB_SHA"
           git push --force origin HEAD:platform-quality-evidence
+
+      - name: SBOM (CycloneDX) and vulnerability scan (Trivy)
+        run: |
+          ./mvnw -B -ntp -q org.cyclonedx:cyclonedx-maven-plugin:2.9.1:makeAggregateBom \
+            -DoutputFormat=json -DoutputName=bom
+          trivy sbom --quiet --scanners vuln --format json --output target/vulnerabilities.json target/bom.json
+
+      - name: Supply chain gate
+        run: python3 .platform/supply-chain/gate.py --sbom target/bom.json --scan target/vulnerabilities.json
+
+      - name: Publish the SBOM and the scan
+        if: always()
+        run: |
+          [ -f .platform/supply-chain/results.json ] || { echo "No supply chain evidence was generated."; exit 0; }
+          evidence="$(mktemp -d)"
+          git worktree add -q --detach "$evidence" "$GITHUB_SHA"
+          mkdir -p "$evidence/.platform/supply-chain"
+          cp .platform/supply-chain/results.json "$evidence/.platform/supply-chain/results.json"
+          cp target/bom.json "$evidence/.platform/supply-chain/sbom.cdx.json"
+          git -C "$evidence" add -f .platform/supply-chain/results.json .platform/supply-chain/sbom.cdx.json
+          git -C "$evidence" -c user.name="Platform supply chain gate" -c user.email=supply-chain@starterkit.local \
+            commit -q -m "Supply chain evidence for $GITHUB_SHA"
+          git -C "$evidence" push -q --force origin HEAD:platform-supply-chain-evidence
+          git worktree remove --force "$evidence"
 
       - name: Build and push the image
         run: |

@@ -172,6 +172,26 @@ def test_service_and_quality_status_need_team_scope(platform):
         platform.quality_status(MARTA, "ghost")
 
 
+def test_supply_chain_is_for_the_team(platform):
+    assert platform.supply_chain_status(MARTAS_AGENT, "orders-service")["status"] == "failed"
+    with pytest.raises(Forbidden):
+        platform.supply_chain_status(MARTA, "billing")
+    with pytest.raises(NotFound):
+        platform.supply_chain_status(MARTA, "ghost")
+
+
+def test_find_component_searches_only_the_services_of_your_teams(platform):
+    found = platform.find_component(MARTA, "commons-text")
+    assert [(s["service"], s["version"], s["vulnerabilities"]) for s in found["services"]] == [
+        ("orders-service", "1.9", ["CVE-2022-42889"])]
+    assert found["searchedServices"] == 1
+    assert platform.find_component(MARTA, "org.apache.commons:commons-text", "1.12.0")["services"] == []
+    everything = platform.find_component(ANA, "org.apache.commons:commons-text")
+    assert {s["service"] for s in everything["services"]} == {"orders-service", "billing"}
+    with pytest.raises(InvalidRequest):
+        platform.find_component(MARTA, "../etc")
+
+
 def test_approval_status_is_for_the_team(platform):
     result = platform.request_environment(MARTAS_AGENT, "checkout", "load", "Load test", "large", 24)
     assert platform.get_approval(MARTA, result["approval_id"])["status"] == "pending"
