@@ -53,5 +53,5 @@ jobs:
           git -C "$evidence" add -f .platform/supply-chain/results.json .platform/supply-chain/sbom.cdx.json
           git -C "$evidence" -c user.name="Platform supply chain gate" -c user.email=supply-chain@starterkit.local \
             commit -q -m "Supply chain evidence for $GITHUB_SHA"
-          git -C "$evidence" push -q --force origin HEAD:platform-supply-chain-evidence
+          git -C "$evidence" push -q --force origin HEAD:refs/heads/platform-supply-chain-evidence
           git worktree remove --force "$evidence"
