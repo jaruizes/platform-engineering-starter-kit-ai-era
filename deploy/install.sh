@@ -240,7 +240,7 @@ kubectl -n platform-system rollout restart deployment/keycloak >/dev/null
 kubectl -n platform-system rollout status deployment/keycloak --timeout=300s || diagnose keycloak
 
 step "Building and deploying the platform API (every capability, authorized) and the console"
-IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema --build-context agents=$ROOT/platform/capabilities/agents ${API_BUILD_ARGS:-}")"
+IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema --build-context agents=$ROOT/platform/capabilities/agents --build-context standards=$ROOT/platform/cognitive/knowledge/standards ${API_BUILD_ARGS:-}")"
 # Where the platform agents run, and the runner image their tasks use.
 kubectl apply -f "$ROOT/platform/capabilities/agents/deploy/agents.yaml"
 AGENT_TAG="$(load_image "$AGENT_IMAGE" "$ROOT/platform/capabilities/agents/runner" "--build-context agents=$ROOT/platform/capabilities/agents ${AGENT_BUILD_ARGS:-}")"
@@ -254,6 +254,16 @@ elif [[ "${AGENTS_MODEL_PROVIDER:-}" == bedrock ]]; then
 elif ! kubectl -n platform-agents get secret platform-agents-model >/dev/null 2>&1; then
   echo "No ANTHROPIC_API_KEY: the platform agents are offered, but their tasks fail until there is model access"
   echo "(the summary at the end says how)."
+fi
+# The platform assistant (platformctl ask/chat) runs in the platform API with
+# the same model access: a copy of the secret in platform-system.
+if kubectl -n platform-agents get secret platform-agents-model >/dev/null 2>&1; then
+  kubectl -n platform-agents get secret platform-agents-model -o json | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+print(json.dumps({"apiVersion": "v1", "kind": "Secret", "type": s.get("type", "Opaque"),
+                  "metadata": {"name": s["metadata"]["name"]}, "data": s.get("data", {})}))' \
+    | kubectl -n platform-system apply -f - >/dev/null
 fi
 deploy "$ROOT/platform/capabilities/api/deploy" platform-starter-kit/platform-api:dev "$IMAGE"
 kubectl -n platform-system set env deployment/platform-api AGENT_IMAGE="$AGENT_TAG" \

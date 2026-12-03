@@ -10,3 +10,7 @@ spec:
   type: service
   lifecycle: production
   owner: group:default/checkout
+  # What it needs to work (it tells customers how their shipment goes): the portal draws it and the
+  # platform assistant answers "what breaks if ... fails" with it.
+  dependsOn:
+    - component:default/shipments-service

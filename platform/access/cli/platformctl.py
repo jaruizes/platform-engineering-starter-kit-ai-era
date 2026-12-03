@@ -26,6 +26,8 @@ whichever you use. You sign in once with the platform's identity provider
     platformctl.py agent status version-upgrade-1a2b3c4d
     platformctl.py supply-chain notifications-service      # SBOM and known vulnerabilities of main
     platformctl.py component commons-text                  # which services of your teams use it
+    platformctl.py ask "¿qué entornos tengo y cuánto cuestan?"   # the platform assistant, in your words
+    platformctl.py chat                                    # a conversation with it (/new, /exit)
 
 For an agent with no OAuth sign-in of its own (Codex), a token for that
 agent, on behalf of the person who signs in:
@@ -54,6 +56,7 @@ import os
 import re
 import secrets
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -172,6 +175,28 @@ def call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         raise SystemExit(f"The platform refused it ({err.code}): {detail.get('error', err.reason)}") from None
     except urllib.error.URLError as err:
         raise SystemExit(f"The platform API is not reachable at {url}: {err.reason}") from None
+
+
+def stream(path: str, body: dict[str, Any]) -> Any:
+    """POST that answers with JSON lines (the assistant): one event per line, as they come."""
+    url = os.environ.get("PLATFORM_API_URL", "http://localhost:8083").rstrip("/") + path
+    request = urllib.request.Request(url, method="POST", data=json.dumps(body).encode(), headers={
+        "Content-Type": "application/json", "Accept": "application/x-ndjson",
+        "Authorization": f"Bearer {access_token()}"})
+    try:
+        response = urllib.request.urlopen(request, timeout=300)
+    except urllib.error.HTTPError as err:
+        try:
+            detail = json.loads(err.read())
+        except ValueError:
+            detail = {}
+        raise SystemExit(f"The platform refused it ({err.code}): {detail.get('error', err.reason)}") from None
+    except urllib.error.URLError as err:
+        raise SystemExit(f"The platform API is not reachable at {url}: {err.reason}") from None
+    with response:
+        for line in response:
+            if line.strip():
+                yield json.loads(line)
 
 
 # --- Output -----------------------------------------------------------------------------
@@ -356,6 +381,10 @@ def main(argv: list[str] | None = None) -> None:
     component = commands.add_parser("component", help="Which services of your teams use a library (from their SBOMs)")
     component.add_argument("name", help="name or group:name, for example commons-text")
     component.add_argument("--version")
+    ask = commands.add_parser("ask", help="Ask the platform assistant, in your words (it asks before changing anything)")
+    ask.add_argument("question", nargs="+")
+    ask.add_argument("--yes", action="store_true", help="Say yes to the changes it proposes without asking")
+    commands.add_parser("chat", help="A conversation with the platform assistant (/new starts again, /exit ends)")
     commands.add_parser("agents", help="List the platform agents (API docs, version upgrade, PR review...)")
     agent = commands.add_parser("agent", help="Run a platform agent or follow its tasks")
     agent_commands = agent.add_subparsers(dest="agent_command", required=True)
@@ -427,6 +456,10 @@ def run(args: argparse.Namespace) -> None:
     elif args.command in ("approve", "reject"):
         answer(call("POST", f"/v1/approvals/{urllib.parse.quote(args.id)}/decision",
                     {"decision": args.command, "note": args.note}))
+    elif args.command == "ask":
+        Conversation(raw=raw, always_yes=args.yes).ask(" ".join(args.question))
+    elif args.command == "chat":
+        Conversation(raw=raw).chat()
     elif args.command == "propose":
         answer(call("POST", "/v1/capability-proposals", {
             "definition": load_definition(args.definition),
@@ -457,6 +490,196 @@ def wait_for_task(task: str, quiet: bool = False) -> dict[str, Any]:
     if not quiet and sys.stdout.isatty():
         print("\r" + " " * 60 + "\r", end="")
     return current
+
+
+# --- The platform assistant ----------------------------------------------------------------
+# The model runs in the platform; this only sends the conversation and shows the answer
+# as it comes: the operations it runs (dim), its words, and each change it proposes,
+# which runs only after your yes.
+
+class Spinner:
+    """'thinking' while nothing arrives, on a terminal only."""
+
+    def __init__(self, out: Any = None) -> None:
+        self.out = out or sys.stdout
+        self.active = self.out.isatty() if hasattr(self.out, "isatty") else False
+        self._waiting = threading.Event()
+        self._shown = False
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        if self.active:
+            threading.Thread(target=self._spin, daemon=True).start()
+
+    def _spin(self) -> None:
+        frames, i = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏", 0
+        while not self._stop.is_set():
+            if self._waiting.wait(0.1) and not self._stop.wait(0.4):
+                with self._lock:
+                    if self._waiting.is_set():
+                        self.out.write(f"\r  {paint(frames[i % len(frames)], 'yellow')} {paint('thinking', 'dim')}")
+                        self.out.flush()
+                        self._shown, i = True, i + 1
+
+    def wait(self) -> None:
+        self._waiting.set()
+
+    def clear(self) -> None:
+        with self._lock:
+            self._waiting.clear()
+            if self._shown:
+                self.out.write("\r" + " " * 20 + "\r")
+                self.out.flush()
+                self._shown = False
+
+    def close(self) -> None:
+        self.clear()
+        self._stop.set()
+
+
+def _yes(question: str) -> bool:
+    try:
+        reply = input(question)
+    except EOFError:
+        return False
+    return reply.strip().lower() in ("y", "yes", "s", "si", "sí")
+
+
+class Conversation:
+    def __init__(self, send=None, confirm=None, raw: bool = False, always_yes: bool = False) -> None:
+        self.send = send or (lambda messages, decisions: stream(
+            "/v1/assistant", {"messages": messages, **({"decisions": decisions} if decisions is not None else {})}))
+        self.confirm = confirm or _yes
+        self.raw, self.always_yes = raw, always_yes
+        self.messages: list[dict[str, Any]] = []
+        self._code = False          # inside `code` of the answer
+        self._column = 0            # where the cursor is on its line
+
+    def _write(self, text: str) -> None:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+        self._column = 0 if text.endswith("\n") else self._column + len(text)
+
+    def _line(self, text: str) -> None:
+        if self._column:
+            self._write("\n")
+        self._write(text + "\n")
+
+    def _text(self, text: str) -> None:
+        """The answer as it arrives, with `names` in color."""
+        if not COLOR:
+            self._write(text.replace("**", ""))
+            return
+        out = []
+        for part in re.split(r"(`)", text):
+            if part == "`":
+                self._code = not self._code
+                out.append("\x1b[36m" if self._code else "\x1b[0m")
+            else:
+                out.append(part.replace("**", ""))
+        self._write("".join(out))
+
+    def _tool(self, event: dict[str, Any]) -> None:
+        arguments = " ".join(f"{k}={v}" for k, v in (event.get("input") or {}).items()
+                             if v not in ("", None, {}) and not isinstance(v, (dict, list)))
+        if event.get("declined"):
+            self._line(f"  {paint('○', 'grey')} {paint(event['name'] + ' not done', 'dim')}")
+        elif not event.get("ok"):
+            self._line(f"  {dot('failed')} {paint(event['name'], 'dim')} {paint(event.get('error', ''), 'red')}")
+        elif event.get("write"):
+            result = event.get("result") if isinstance(event.get("result"), dict) else {}
+            self._line(f"  {badge(result.get('status', 'ok'))} {paint(event['name'], 'bold')} {arguments}")
+        else:
+            self._line(paint(f"  · {event['name']} {arguments}".rstrip(), "dim"))
+
+    def _decide(self, actions: list[dict[str, Any]]) -> dict[str, bool]:
+        decisions = {}
+        for action in actions:
+            self._line("")
+            self._line(f"  {paint('?', 'yellow', 'bold')} {paint(action.get('description') or action['name'], 'bold')}")
+            if self.always_yes:
+                decisions[action["id"]] = True
+                self._line(paint("    yes (--yes)", "dim"))
+            else:
+                decisions[action["id"]] = self.confirm(f"    {paint('Do it? [y/N] ', 'yellow')}")
+        return decisions
+
+    def ask(self, question: str) -> bool:
+        """One question, until its answer (with the changes it proposes decided). False if it failed."""
+        messages, decisions = self.messages + [{"role": "user", "content": question}], None
+        spinner = Spinner() if not self.raw else None
+        try:
+            while True:
+                proposed = None
+                if spinner:
+                    spinner.wait()
+                for event in self.send(messages, decisions):
+                    if spinner:
+                        spinner.clear()
+                    if self.raw:
+                        print(json.dumps({k: v for k, v in event.items() if k != "messages"}, ensure_ascii=False))
+                    kind = event.get("type")
+                    if kind == "text" and not self.raw:
+                        self._text(event["text"])
+                    elif kind == "tool" and not self.raw:
+                        self._tool(event)
+                    elif kind == "confirm":
+                        proposed = event
+                    elif kind == "error":
+                        if not self.raw:
+                            self._line(f"  {dot('failed')} {paint(event.get('error', 'error'), 'red')}")
+                        return False
+                    elif kind == "done":
+                        self.messages = event.get("messages") or []
+                        if not self.raw:
+                            self._done(event.get("usage") or {})
+                        return True
+                    if spinner and kind in ("tool",):
+                        spinner.wait()
+                if proposed is None:
+                    self._line(f"  {dot('failed')} {paint('The answer was cut: ask again.', 'red')}")
+                    return False
+                if self.raw:
+                    # Scripts never say yes on their own: the changes are not done.
+                    return True
+                if spinner:
+                    spinner.clear()
+                messages, decisions = proposed["messages"], self._decide(proposed["actions"])
+        finally:
+            if spinner:
+                spinner.close()
+            if self._code and COLOR:
+                self._write("\x1b[0m")
+            self._code = False
+
+    def _done(self, usage: dict[str, Any]) -> None:
+        if self._column:
+            self._write("\n")
+        tokens = (usage.get("inputTokens", 0) + usage.get("outputTokens", 0) + usage.get("cacheReadTokens", 0)
+                  + usage.get("cacheWriteTokens", 0))
+        if tokens:
+            models = ", ".join(usage.get("models") or [])
+            note(f"{models + ' · ' if models else ''}{tokens / 1000:.1f}k tokens · ~${usage.get('estimatedCostUsd', 0)}")
+
+    def chat(self) -> None:
+        print(paint("▍", "accent") + paint("Platform assistant", "bold") + "  " +
+              paint("ask in your words · it asks before changing anything · /new starts again · /exit", "dim"))
+        while True:
+            try:
+                question = input(f"\n{paint('›', 'accent', 'bold')} ").strip()
+            except (EOFError, KeyboardInterrupt):
+                print()
+                return
+            if question in ("/exit", "/quit", "exit", "quit"):
+                return
+            if question == "/new":
+                self.messages = []
+                note("New conversation.")
+                continue
+            if question:
+                try:
+                    self.ask(question)
+                except KeyboardInterrupt:
+                    self._line(paint("  (stopped)", "dim"))
 
 
 # --- What each command shows ---------------------------------------------------------------

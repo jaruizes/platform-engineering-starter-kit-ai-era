@@ -4,6 +4,7 @@
 #     --build-context golden-paths=../golden-paths \
 #     --build-context schema=../schema \
 #     --build-context agents=../agents \
+#     --build-context standards=../../cognitive/knowledge/standards \
 #     -t platform-starter-kit/platform-api:dev .
 ARG BASE_IMAGE=python:3.13-slim
 FROM ${BASE_IMAGE}
@@ -13,14 +14,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends git \
 WORKDIR /app
 COPY pyproject.toml ./
 COPY platform_api ./platform_api
-RUN pip install --no-cache-dir .
+# With the Bedrock client too, for the assistant on AWS (MODEL_PROVIDER=bedrock).
+RUN pip install --no-cache-dir '.[bedrock]'
 COPY --from=golden-paths . /app/golden-paths
 COPY --from=schema capability-definition.schema.json /app/schema/capability-definition.schema.json
 # The platform agents it offers and runs (their definitions, not the runner).
 COPY --from=agents . /app/agents
 RUN rm -rf /app/agents/runner /app/agents/deploy
+# The engineering standards the assistant reads to answer how things are built.
+COPY --from=standards . /app/standards
 ENV GOLDEN_PATHS_DIR=/app/golden-paths \
     CAPABILITY_SCHEMA=/app/schema/capability-definition.schema.json \
-    AGENTS_DIR=/app/agents
+    AGENTS_DIR=/app/agents \
+    STANDARDS_DIR=/app/standards
 USER 10001
 CMD ["platform-api"]

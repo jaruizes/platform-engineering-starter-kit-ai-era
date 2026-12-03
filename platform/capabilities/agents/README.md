@@ -97,6 +97,21 @@ On AWS, `AGENTS_MODEL_PROVIDER=bedrock make aws-up` uses Amazon Bedrock in
 role that may invoke the model (EKS Pod Identity or IRSA). Without model
 access the agents are still offered, and each task fails saying what to do.
 
+The platform assistant (`platformctl ask` and `chat`) uses the same access
+from the platform API: `deploy/install.sh` copies the secret to
+`platform-system`. With a key added later, copy it and restart the API:
+
+```bash
+kubectl -n platform-agents get secret platform-agents-model -o json \
+  | python3 -c 'import json,sys; s=json.load(sys.stdin); print(json.dumps({"apiVersion":"v1","kind":"Secret","metadata":{"name":s["metadata"]["name"]},"data":s["data"]}))' \
+  | kubectl -n platform-system apply -f -
+kubectl -n platform-system rollout restart deployment/platform-api
+```
+
+With Bedrock, the `platform-api` service account needs the same IAM
+permission. `ASSISTANT_MODEL` and `ASSISTANT_EFFORT` (default `medium`) tune
+the assistant on its own.
+
 ## Try it
 
 ```bash

@@ -21,7 +21,17 @@ platform/access/cli/platformctl.py propose my-capability.yaml   # platform-team 
 platform/access/cli/platformctl.py approvals                     # agents' requests of your teams
 platform/access/cli/platformctl.py approve <id> --note "Load test"   # approvers, never for yourself
 platform/access/cli/platformctl.py reject <id> --note "Use a medium one"
+platform/access/cli/platformctl.py ask "what breaks if legacy-orders-service fails?"
+platform/access/cli/platformctl.py chat                          # a conversation (/new, /exit)
 ```
+
+`ask` and `chat` talk to the platform assistant (`POST /v1/assistant`, in
+[`assistant.py`](../../capabilities/api/platform_api/assistant.py)): Claude
+runs in the platform, with the platform's model access, and its tools are the
+platform's own operations with your identity, plus the catalog and the
+engineering standards. It reads on its own; every change it proposes is shown
+and runs only after your `y` (`--yes` accepts them all, `--json` never does).
+It answers in your language and never decides on approvals.
 
 On a terminal the output is in color: a status dot per row (green ready,
 yellow working or waiting for a person, red failed or denied), team chips and

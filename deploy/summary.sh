@@ -97,9 +97,9 @@ row "Git server, push as" "developer / ${git_developer:-?}"
 
 section "6. Platform agents"
 if kubectl -n platform-agents get secret platform-agents-model >/dev/null 2>&1; then
-  row "Model access" "${green}configured${off} (secret platform-agents-model)"
+  row "Model access" "${green}configured${off} (secret platform-agents-model: agents and platformctl ask)"
 else
-  row "Model access" "${yellow}not configured${off}: the agents are offered, their tasks fail"
+  row "Model access" "${yellow}not configured${off}: the agents are offered, their tasks fail; no platformctl ask"
   note "Give it a key: ANTHROPIC_API_KEY=sk-ant-... make up  (or see platform/capabilities/agents/README.md)"
 fi
 

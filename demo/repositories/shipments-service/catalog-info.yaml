@@ -10,3 +10,7 @@ spec:
   type: service
   lifecycle: production
   owner: group:default/checkout
+  # What it needs to work (it ships the orders that are paid): the portal draws it and the
+  # platform assistant answers "what breaks if ... fails" with it.
+  dependsOn:
+    - component:default/legacy-orders-service

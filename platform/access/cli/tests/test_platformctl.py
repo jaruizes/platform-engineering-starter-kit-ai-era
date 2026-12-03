@@ -93,3 +93,80 @@ def test_what_matters_is_on_screen(platform, monkeypatch, capsys):
     ctl.main(["agent", "status", "api-docs-2"])
     out = capsys.readouterr().out
     assert "pulls/2" in out and "claude-opus-5-5" in out and "Documented 4 endpoints" in out
+
+
+def script(*answers):
+    """The assistant's answers, one stream of events per request, and what was sent."""
+    sent = []
+
+    def send(messages, decisions):
+        sent.append((messages, decisions))
+        yield from answers[len(sent) - 1]
+    return send, sent
+
+
+PROPOSAL = {"type": "confirm", "messages": [{"role": "user", "content": "borra pr-1"},
+                                            {"role": "assistant", "content": [{"type": "tool_use", "id": "t1"}]}],
+            "actions": [{"id": "t1", "name": "delete_environment", "input": {"name": "pr-1"},
+                         "description": "Delete environment pr-1 and everything in it"}]}
+
+
+@pytest.mark.parametrize("color", [True, False])
+def test_ask_shows_what_it_reads_and_its_answer(monkeypatch, capsys, color):
+    monkeypatch.setattr(ctl, "COLOR", color)
+    send, sent = script([
+        {"type": "tool", "name": "list_environments", "input": {"team": "checkout"}, "ok": True},
+        {"type": "text", "text": "Tienes `checkout-dev`"}, {"type": "text", "text": ", que está **listo**."},
+        {"type": "done", "messages": [{"role": "user", "content": "x"}],
+         "usage": {"inputTokens": 1500, "outputTokens": 500, "estimatedCostUsd": 0.016,
+                   "models": ["claude-opus-5-5"]}}])
+    conversation = ctl.Conversation(send=send)
+    assert conversation.ask("¿Qué entornos tengo?")
+    out = capsys.readouterr().out
+    assert "list_environments team=checkout" in out and "listo" in out and "**" not in out
+    assert "claude-opus-5-5 · 2.0k tokens · ~$0.016" in out
+    assert ("\x1b[36mcheckout-dev\x1b[0m" in out) == color
+    assert sent[0] == ([{"role": "user", "content": "¿Qué entornos tengo?"}], None)
+    assert conversation.messages == [{"role": "user", "content": "x"}]
+
+
+def test_a_change_runs_only_after_yes(monkeypatch, capsys):
+    monkeypatch.setattr(ctl, "COLOR", False)
+    done = {"type": "done", "messages": [], "usage": {}}
+    for reply, decided in ((True, {"t1": True}), (False, {"t1": False})):
+        send, sent = script([PROPOSAL], [{"type": "tool", "name": "delete_environment", "input": {"name": "pr-1"},
+                                          "write": True, "ok": reply, "declined": not reply,
+                                          "result": {"status": "deleted"}}, done])
+        ctl.Conversation(send=send, confirm=lambda prompt: reply).ask("borra pr-1")
+        assert sent[1] == (PROPOSAL["messages"], decided)
+    out = capsys.readouterr().out
+    assert out.count("? Delete environment pr-1 and everything in it") == 2
+    assert "● deleted delete_environment name=pr-1" in out and "○ delete_environment not done" in out
+
+
+def test_json_never_says_yes(monkeypatch, capsys):
+    send, sent = script([PROPOSAL])
+    ctl.Conversation(send=send, raw=True, confirm=lambda prompt: pytest.fail("asked")).ask("borra pr-1")
+    assert len(sent) == 1 and json.loads(capsys.readouterr().out)["type"] == "confirm"
+
+
+def test_errors_are_shown_and_the_conversation_is_kept(monkeypatch, capsys):
+    monkeypatch.setattr(ctl, "COLOR", False)
+    send, _ = script([{"type": "error", "error": "The platform has no model access for its assistant."}])
+    conversation = ctl.Conversation(send=send)
+    conversation.messages = [{"role": "user", "content": "antes"}]
+    assert not conversation.ask("hola")
+    assert "no model access" in capsys.readouterr().out
+    assert conversation.messages == [{"role": "user", "content": "antes"}]
+
+
+def test_chat_keeps_the_conversation_until_new(monkeypatch, capsys):
+    monkeypatch.setattr(ctl, "COLOR", False)
+    lines = iter(["¿quién soy?", "/new", "/exit"])
+    monkeypatch.setattr("builtins.input", lambda prompt="": next(lines))
+    send, sent = script([{"type": "done", "messages": [{"role": "user", "content": "¿quién soy?"},
+                                                         {"role": "assistant", "content": "marta"}], "usage": {}}])
+    conversation = ctl.Conversation(send=send)
+    conversation.chat()
+    assert len(sent) == 1 and conversation.messages == []
+    assert "New conversation." in capsys.readouterr().out

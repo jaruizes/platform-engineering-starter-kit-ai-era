@@ -29,6 +29,8 @@ Los actos son independientes: se pueden hacer en otro orden o solo algunos. El a
     --from-literal=ANTHROPIC_API_KEY=sk-ant-...
   ~~~
 
+  Para el asistente (`platformctl ask`/`chat`, acto 6 bis) la API necesita una copia en `platform-system`: `make up` la hace; a mano, el comando de [Model access](../../platform/capabilities/agents/README.md#model-access).
+
   En AWS, `AGENTS_MODEL_PROVIDER=bedrock make aws-up` usa Amazon Bedrock (ver [platform/capabilities/agents/README.md](../../platform/capabilities/agents/README.md)). Sin acceso al modelo los agentes aparecen igual, y cada tarea falla diciendo qué falta.
 - **El runner de pipelines con Trivy.** La imagen del runner (`platform/capabilities/delivery/runner`) incluye ahora Trivy. Si la plataforma se desplegó antes de este cambio, hay que reconstruir la imagen del runner (`make up` lo hace).
 - `make info` muestra las URLs, las personas con su contraseña y si los agentes tienen acceso al modelo.
@@ -226,11 +228,39 @@ Esperable: `get_supply_chain_status` o `find_component`, `run_platform_agent` (`
 
 **Control de identidad:** repetirlo como luis. La plataforma deniega cada petición sobre repositorios de checkout, y queda en la auditoría (`RequestDenied`).
 
+## 6 bis. Variante: la plataforma en conversación, desde el terminal
+
+Sin Claude Code ni portal: el asistente de la plataforma en `platformctl`, como marta. El modelo se ejecuta en la plataforma (el mismo acceso que los agentes); el terminal no tiene clave.
+
+~~~bash
+platformctl.py ask "¿qué se rompe si cae legacy-orders-service y de quién es cada cosa?"
+platformctl.py chat
+~~~
+
+En el `chat`, por ejemplo:
+
+> ¿Qué vulnerabilidades críticas tienen los servicios de mi equipo?
+>
+> Arregla las de notifications-service y, cuando tengas la PR, pide una revisión de seguridad.
+>
+> Necesito un entorno pequeño para probarlo, 4 horas.
+
+**Qué observar:**
+
+- En gris, las operaciones que consulta (`supply_chain_status`, `catalog`, `list_environments`…): las mismas del portal y del servidor MCP, con la identidad de marta.
+- Antes de cada cambio se para y lo enseña tal cual (`? Run the agent vulnerability-fix: repository=notifications-service` · `Do it? [y/N]`). Responder `n` una vez para enseñar que no lo hace ni insiste.
+- Lo confirmado queda en la auditoría a nombre de marta «via platform assistant» (portal, página AI Platform, o `platformctl overview`).
+- La pregunta de «qué se rompe» sale del catálogo: `shipments-service` depende de `legacy-orders-service` y `notifications-service` de `shipments-service`.
+- Al pie de cada respuesta, el modelo, los tokens y el coste estimado.
+
+**Control de identidad:** como luis, `platformctl.py ask "lanza el agente de documentación sobre shipments-service"`: el asistente lo propone, luis dice que sí y la plataforma lo deniega por el equipo; el asistente explica por qué. Pedirle que apruebe algo: dice que eso lo decide una persona y da el comando.
+
 ## 7. Diagnóstico y límites actuales
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
 | La tarea falla con «no model access» | Falta el secreto `platform-agents-model` | Crearlo (sección 0) |
+| `platformctl ask` dice «no model access for its assistant» | El secreto no está en `platform-system` (instalación anterior) | Copiarlo y reiniciar la API: [agents README, Model access](../../platform/capabilities/agents/README.md#model-access) |
 | `vulnerability-fix` falla con «no supply chain evidence yet» | El pipeline de main no ha publicado su evidencia | Esperar o relanzar el pipeline de main; mirar su log |
 | El paso de escaneo falla al descargar la base de datos | El runner no sale a internet (ghcr.io / mirror.gcr.io) | Revisar la red del runner; precalentar antes de la demo |
 | `trivy: command not found` en el pipeline | Runner con la imagen anterior | Reconstruir la imagen del runner |

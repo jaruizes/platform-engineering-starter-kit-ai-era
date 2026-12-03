@@ -140,6 +140,37 @@ class GitServer:
             return True, None
         return True, owner_team(base64.b64decode(found["content"]).decode(errors="replace"))
 
+    def catalog_documents(self) -> list[dict[str, Any]]:
+        """The catalog entities (catalog-info.yaml) of every repository of the
+        platform's owner: what each component is, who owns it and what it
+        depends on, provides and consumes."""
+        import yaml
+
+        repositories, page = [], 1
+        while page <= 10:
+            found = self._request("GET", f"/orgs/{quote(self.owner)}/repos?limit=50&page={page}")
+            if found is None:
+                found = self._request("GET", f"/users/{quote(self.owner)}/repos?limit=50&page={page}")
+            if not found:
+                break
+            repositories += found
+            if len(found) < 50:
+                break
+            page += 1
+        documents = []
+        for repo in repositories:
+            branch = repo.get("default_branch") or "main"
+            found = self._request("GET", f"/repos/{quote(self.owner)}/{quote(repo['name'])}/contents/"
+                                         f"catalog-info.yaml?ref={quote(branch)}")
+            if not found or not found.get("content"):
+                continue
+            try:
+                loaded = yaml.safe_load_all(base64.b64decode(found["content"]).decode(errors="replace"))
+                documents += [dict(d, repository=repo["name"]) for d in loaded if isinstance(d, dict)]
+            except yaml.YAMLError:
+                continue
+        return documents
+
     # --- Capability proposals --------------------------------------------------
 
     def propose_file(self, repository: str, path: str, content: str, title: str, body: str,

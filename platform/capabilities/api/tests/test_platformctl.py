@@ -138,3 +138,37 @@ def test_supply_chain_and_component(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "1 critical  1 high" in out and "CVE-2022-42889" in out and "blocks" in out
     assert "1 of 3 services of your teams" in out and "Without SBOM yet: legacy-orders-service" in out
+
+
+def test_a_conversation_end_to_end_asks_before_changing_anything(platform, monkeypatch, capsys):
+    """platformctl ask against the real endpoint (the model is a fake): it reads, proposes a change,
+    the person says yes in the terminal and the platform does it as that person."""
+    from .test_assistant import FakeModel, call, text
+    from .test_server import bearer, client
+
+    request = {"team": "checkout", "name": "pr-7", "purpose": "PR 7", "size": "small", "ttlHours": 4}
+    model = FakeModel([call("list_environments", {"team": "checkout"})],
+                      [text("Pido `pr-7`."), call("request_environment", request, "toolu_2")],
+                      [text("Hecho.")])
+    monkeypatch.setattr("platform_api.assistant.model_client", lambda: (model, "claude-opus-5-5", True))
+    api = client(platform)
+
+    def stream(path, body):
+        with api.stream("POST", path, headers=bearer("marta"), json=body) as response:
+            assert response.status_code == 200
+            lines = [json.loads(line) for line in response.iter_lines() if line]
+        yield from lines
+
+    asked = []
+    monkeypatch.setattr(platformctl, "stream", stream)
+    monkeypatch.setattr(platformctl, "COLOR", False)
+    conversation = platformctl.Conversation(confirm=lambda prompt: asked.append(prompt) or True)
+    assert conversation.ask("Necesito un entorno para la PR 7")
+    out = capsys.readouterr().out
+    assert "· list_environments team=checkout" in out
+    assert "? Request environment pr-7 for checkout (small, 4 h): PR 7" in out
+    assert "● accepted request_environment" in out and "Hecho." in out
+    assert len(asked) == 1
+    assert platform.cluster.created[-1][0]["metadata"]["name"] == "pr-7"
+    # The next question carries the whole conversation.
+    assert conversation.messages[-1] == {"role": "assistant", "content": [{"type": "text", "text": "Hecho."}]}

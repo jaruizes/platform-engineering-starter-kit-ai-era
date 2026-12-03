@@ -40,6 +40,9 @@ class Identity:
     roles: tuple[str, ...] = ()
     channel: str = ""             # the OAuth client, or "portal"
     chain: tuple[str, ...] = field(default_factory=tuple)
+    # The platform's own channel a person acts through, when it is not the
+    # OAuth client (the assistant: actions the person confirmed in its chat).
+    via: str = ""
 
     @property
     def is_agent(self) -> bool:
@@ -54,7 +57,9 @@ class Identity:
     def display(self) -> str:
         if self.kind == "agent":
             return f"{self.agent} for {self.person}"
-        return self.agent if self.kind == "autonomous" else self.person  # type: ignore[return-value]
+        if self.kind == "autonomous":
+            return self.agent  # type: ignore[return-value]
+        return f"{self.person} (via {self.via})" if self.via else self.person  # type: ignore[return-value]
 
     @property
     def in_platform_team(self) -> bool:
@@ -76,7 +81,7 @@ class Identity:
         return {
             "kind": self.kind, "person": self.person, "agent": self.agent, "teams": list(self.teams),
             "roles": list(self.roles), "channel": self.channel, "agentChain": list(self.chain),
-            "requester": self.requester,
+            "requester": self.requester, **({"via": self.via} if self.via else {}),
         }
 
 

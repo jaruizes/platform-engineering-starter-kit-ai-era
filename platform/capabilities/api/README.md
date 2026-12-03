@@ -21,6 +21,7 @@ nothing is lost.
 | `GET /v1/approvals`, `GET /v1/approvals/{id}` | Approval requests of your teams, each with whether you may decide it (`can_decide`, `cannot_decide_reason`) |
 | `POST /v1/approvals/{id}/decision` | Approve or reject an agent's request: approver role for its team, never for a request made on your behalf. An approved request is created by the platform API with `approved-by` |
 | `GET /v1/overview` | The portal's AI Platform page: environments, services, approvals, activity and metrics of your teams (platform-team: all) |
+| `POST /v1/assistant` | The platform assistant (`platformctl ask`, `chat`), for people: Claude with these operations as its tools, your identity, the catalog and the standards. Answers as a stream of JSON lines; each change it proposes stops the stream (`confirm`) until the person says yes. See [`assistant.py`](platform_api/assistant.py) |
 
 ## Identity and authorization
 

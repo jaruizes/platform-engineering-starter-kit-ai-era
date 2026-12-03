@@ -11,10 +11,13 @@ dependencies = [
   "starlette==1.7.0",
   "uvicorn==0.54.0",
   "pyjwt[crypto]==2.15.0",
+  # The platform assistant (assistant.py): Claude with the platform's operations.
+  "anthropic==2.16.0",
 ]
 
 [project.optional-dependencies]
 test = ["pytest"]
+bedrock = ["anthropic[bedrock]==2.16.0"]
 
 [project.scripts]
 platform-api = "platform_api.server:main"

@@ -92,6 +92,13 @@ spec:
                   name: sonar-pipeline-auth
                   key: token
                   optional: true
+          # Model access of the platform assistant (platformctl ask/chat): the
+          # same secret as the platform agents, copied by deploy/install.sh.
+          # Without it the assistant answers that it has no model access.
+          envFrom:
+            - secretRef:
+                name: platform-agents-model
+                optional: true
           ports:
             - name: http
               containerPort: 8083

@@ -25,6 +25,8 @@
     GET    /v1/agent-tasks[?agent=]                     tasks of your teams' repositories
     GET    /v1/agent-tasks/{task}                       status and result: pull request or review
     GET    /v1/agent-tasks/{task}/follow                the same with X-Follow-Token (from starting it), no token
+    POST   /v1/assistant                                {"messages": [...], "decisions": {id: bool}}: a stream
+                                                        of JSON lines (assistant.py), for people
 
 Every request carries a Keycloak access token (Authorization: Bearer). The
 platform API validates it, builds the identity (identity.py) and authorizes
@@ -34,16 +36,17 @@ token, like the CLI; there is no channel token.
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any
 
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
-from starlette.responses import JSONResponse, PlainTextResponse
+from starlette.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from starlette.routing import Route
 
-from . import agents, golden_paths, kube, proposals
+from . import agents, assistant as platform_assistant, golden_paths, kube, proposals
 from .git_server import GitServer, GitServerError, RepositoryExists
 from .identity import Authenticator, TokenVerifier, Unauthenticated
 from .service import Conflict, Forbidden, NotFound, Platform
@@ -70,7 +73,10 @@ def default_authenticator() -> Authenticator:
     return Authenticator(TokenVerifier.from_environment())
 
 
-def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
+def create_app(platform: Platform, authenticator: Authenticator,
+               assistant: "platform_assistant.Assistant | None" = None) -> Starlette:
+    assistant = assistant or platform_assistant.Assistant(platform)
+
     async def body(request: Request) -> dict[str, Any]:
         try:
             data = await request.json()
@@ -202,6 +208,29 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
         return await call(platform.follow_agent_task, request.path_params["task"],
                           request.headers.get("x-follow-token", ""))
 
+    async def converse(request: Request):
+        """The assistant answers as it works: one JSON object per line."""
+        try:
+            identity = authenticator.identify(request.headers)
+        except Unauthenticated as missing:
+            return JSONResponse({"error": str(missing)}, status_code=401,
+                                headers={"WWW-Authenticate": 'Bearer realm="platform"'})
+        try:
+            data = await body(request)
+        except golden_paths.InvalidRequest as invalid:
+            return JSONResponse({"error": str(invalid)}, status_code=422)
+        if identity.kind != "person":
+            return JSONResponse({"error": "The assistant is for people. Agents use the platform MCP server."},
+                                status_code=403)
+
+        def lines():
+            for event in assistant.answer(identity, data.get("messages"), data.get("decisions")):
+                yield json.dumps(event, default=str, ensure_ascii=False) + "\n"
+
+        # A sync iterator: Starlette runs it in a thread (the model and the platform's calls block).
+        return StreamingResponse(lines(), media_type="application/x-ndjson",
+                                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     async def healthz(_: Request) -> PlainTextResponse:
         return PlainTextResponse("ok")
 
@@ -231,6 +260,7 @@ def create_app(platform: Platform, authenticator: Authenticator) -> Starlette:
         Route("/v1/agent-tasks", handle(list_agent_tasks), methods=["GET"]),
         Route("/v1/agent-tasks/{task}", handle(get_agent_task), methods=["GET"]),
         Route("/v1/agent-tasks/{task}/follow", handle(follow_agent_task, public=True), methods=["GET"]),
+        Route("/v1/assistant", converse, methods=["POST"]),
         Route("/healthz", healthz),
     ])
 

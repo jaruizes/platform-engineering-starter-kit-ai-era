@@ -39,6 +39,7 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 | Seguir una tarea | `platformctl agent status version-upgrade-<task>` · `platformctl agent tasks`; o `agent run ... --wait`, que espera a la PR | Miembros del equipo |
 | SBOM y vulnerabilidades de un servicio | `platformctl supply-chain notifications-service` | Miembros del equipo |
 | Qué servicios usan una librería | `platformctl component commons-text [--version 1.9]` | Busca solo en los servicios de mis equipos |
+| Preguntar o pedir algo con tus palabras | `platformctl ask "¿qué se rompe si cae legacy-orders-service?"` · `platformctl chat` | Cualquiera: el asistente puede lo mismo que tú, y pregunta antes de cambiar nada |
 
 ## Guiones por escenario
 
@@ -73,6 +74,26 @@ platformctl agent run pr-review repository=notifications-service pullRequest=1 f
 ```
 
 Como **luis** (payments), las mismas peticiones sobre repositorios de checkout se deniegan y quedan en la auditoría.
+
+## El asistente: la plataforma en conversación
+
+`platformctl ask "…"` responde una pregunta y `platformctl chat` abre una conversación (`/new` empieza otra, `/exit` o Ctrl-D sale). Contesta en el idioma en el que escribes.
+
+```bash
+platformctl ask "¿cómo están mis entornos y qué hay pendiente de aprobar?"
+platformctl ask "¿qué se rompe si cae legacy-orders-service y de quién es cada cosa?"
+platformctl ask "necesito un entorno pequeño para probar la PR 123, 4 horas"
+platformctl ask "¿qué vulnerabilidades críticas tiene notifications-service? arréglalas"
+platformctl ask "¿cómo tiene que ser la arquitectura de un servicio Spring nuevo?"
+platformctl chat
+```
+
+- **El modelo se ejecuta en la plataforma**, como los agentes y con el mismo acceso al modelo (el secreto `platform-agents-model`). El terminal solo envía la conversación y pinta la respuesta según llega; no tiene ninguna clave.
+- **Sus herramientas son las operaciones de la plataforma** (las mismas del portal, la CLI y el servidor MCP) con tu identidad: no puede ver ni hacer nada que tú no puedas. Además lee el catálogo (de quién es cada componente y qué depende de qué) y los estándares de ingeniería.
+- **Leer no pide permiso; cambiar, sí.** Cada cambio que propone (pedir o borrar un entorno, desplegar, crear un repositorio, pedir una capacidad, lanzar un agente) se muestra tal cual y solo se hace si respondes `y` (también vale `s`). `--yes` dice que sí a todo; con `--json` nunca se hace ningún cambio.
+- **Auditoría:** lo que confirmas queda a tu nombre con «via platform assistant».
+- **Aprobaciones:** el asistente nunca aprueba ni rechaza; te dice el comando (`platformctl approve <id>`).
+- En gris salen las operaciones que consulta; al final, el modelo, los tokens y el coste estimado de la respuesta.
 
 ## Salida
 
