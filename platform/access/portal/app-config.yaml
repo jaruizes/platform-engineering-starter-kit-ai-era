@@ -178,6 +178,11 @@ catalog:
           timeout: { minutes: 1 }
   rules:
     - allow: [Component, System, API, Resource, Location, Group, User, Template, AiResource]
+  # The file targets are paths inside the portal image (WORKDIR /app), where
+  # the Dockerfile copies them from the rest of the repository:
+  #   ./catalog/...        platform/access/portal/catalog/
+  #   ./golden-paths/<gp>/ platform/capabilities/golden-paths/<gp>/ (build context <gp>)
+  #   ./standards/         platform/cognitive/knowledge/standards/ (build context standards)
   locations:
     - type: file
       target: ./catalog/org.yaml
