@@ -27,12 +27,16 @@ class AgentDefinition:
     instructions: str
     write: bool = False
     protected_paths: tuple[str, ...] = ()
+    writable_paths: tuple[str, ...] = ()
     max_changed_files: int = 0
     effort: str = "high"
     max_turns: int = 60
     guardrails: tuple[dict[str, str], ...] = field(default_factory=tuple)
     # Evidence the runner adds to the task: "supply-chain" (required) or "supply-chain:optional".
     context: tuple[str, ...] = ()
+    # "repository": works on the repository it is asked for. "platform": opens its
+    # pull request in the platform repository and reads the repositories it is given.
+    target: str = "repository"
 
     def values(self, given: dict[str, Any]) -> dict[str, Any]:
         """The parameters of a task, with the defaults of the definition."""
@@ -62,11 +66,13 @@ def load(directory: Path) -> AgentDefinition:
         instructions=(directory / "instructions.md").read_text(),
         write=bool(permissions.get("write", False)),
         protected_paths=tuple(permissions.get("protectedPaths") or ()),
+        writable_paths=tuple(permissions.get("writablePaths") or ()),
         max_changed_files=int(permissions.get("maxChangedFiles", 0)),
         effort=str(model.get("effort", "high")),
         max_turns=int(model.get("maxTurns", 60)),
         guardrails=tuple(spec.get("guardrails") or ()),
         context=tuple(str(c) for c in spec.get("context") or ()),
+        target=str(spec.get("target", "repository")),
     )
 
 

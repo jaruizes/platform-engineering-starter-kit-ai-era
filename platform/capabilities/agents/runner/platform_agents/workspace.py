@@ -32,6 +32,8 @@ class Workspace:
     protected: tuple[str, ...] = ()
     max_changed_files: int = 0
     changed: set[str] = field(default_factory=set)
+    # When set, the only paths it may write (glob patterns); protected still wins.
+    writable: tuple[str, ...] = ()
 
     def _path(self, relative: str, must_exist: bool = True) -> tuple[str, Path]:
         clean = PurePosixPath(str(relative or ".").strip().lstrip("/"))
@@ -103,6 +105,9 @@ class Workspace:
     def _check_write(self, clean: str) -> None:
         if not self.write_allowed:
             raise Refused("This agent does not change the repository.")
+        if self.writable and not any(fnmatch.fnmatchcase(clean, p.replace("**", "*")) for p in self.writable):
+            raise Refused(f"{clean}: this agent only writes {', '.join(self.writable)}. Mention in the summary "
+                          "what should change elsewhere.")
         for pattern in self.protected:
             # fnmatch's * also crosses "/", so "src/main/**" covers every file under it.
             if fnmatch.fnmatchcase(clean, pattern.replace("**", "*")):

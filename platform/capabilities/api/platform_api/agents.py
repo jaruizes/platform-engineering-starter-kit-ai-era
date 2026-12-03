@@ -30,6 +30,9 @@ NAMESPACE = os.environ.get("AGENTS_NAMESPACE", "platform-agents")
 IMAGE = os.environ.get("AGENT_IMAGE", "platform-starter-kit/platform-agent:dev")
 TASK_LABEL = f"{PREFIX}/agent-task"
 REPOSITORY = re.compile(r"^[A-Za-z0-9][-A-Za-z0-9._]{0,99}$")
+MAX_REPOSITORIES = 10
+# Where agents with target "platform" open their pull request.
+PLATFORM_REPOSITORY = os.environ.get("PLATFORM_REPOSITORY", "platform-starter-kit")
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "agents"
 
 
@@ -47,11 +50,14 @@ class PlatformAgent:
     parameters: dict[str, dict[str, Any]]
     guardrails: tuple[dict[str, str], ...]
     cost_note: str = ""
+    # Where it works: "repository" (the repository it is asked for) or
+    # "platform" (a pull request in the platform repository, reading others).
+    target: str = "repository"
 
     def describe(self) -> dict[str, Any]:
         return {
             "name": self.name, "kind": "PlatformAgent", "title": self.title, "description": self.description,
-            "output": self.output, "stage": self.stage, "costNote": self.cost_note,
+            "output": self.output, "stage": self.stage, "costNote": self.cost_note, "target": self.target,
             "parameters": {k: {key: v[key] for key in ("description", "required", "type", "default", "enum") if key in v}
                            for k, v in self.parameters.items()},
             "guardrails": [f"{g['id']}: {g['rule']}" for g in self.guardrails],
@@ -83,7 +89,16 @@ class PlatformAgent:
                     raise InvalidRequest(f"{key} must be a positive number.")
             else:
                 value = str(value).strip()
-                if kind == "repository":
+                if kind == "repositories":
+                    names = [n.rstrip("/").split("/")[-1].removesuffix(".git")
+                             for n in re.split(r"[,\s]+", value) if n]
+                    if not names or len(names) > MAX_REPOSITORIES:
+                        raise InvalidRequest(f"{key} must name between 1 and {MAX_REPOSITORIES} repositories, "
+                                             "separated by commas.")
+                    if bad := [n for n in names if not REPOSITORY.match(n)]:
+                        raise InvalidRequest(f"{key}: {', '.join(bad)} is not the name of a repository.")
+                    value = ",".join(dict.fromkeys(names))
+                elif kind == "repository":
                     value = value.rstrip("/").split("/")[-1].removesuffix(".git")
                     if not REPOSITORY.match(value):
                         raise InvalidRequest(f"{key} must be the name of a repository, for example orders-service.")
@@ -105,7 +120,7 @@ def load(directory: Path) -> PlatformAgent:
         description=" ".join(str(meta.get("description", "")).split()),
         output=spec["output"], stage=spec.get("stage", "experimental"),
         parameters=spec.get("parameters") or {}, guardrails=tuple(spec.get("guardrails") or ()),
-        cost_note=spec.get("costNote", ""),
+        cost_note=spec.get("costNote", ""), target=spec.get("target", "repository"),
     )
 
 
@@ -146,7 +161,7 @@ def job_manifest(agent: PlatformAgent, task_id: str, values: dict[str, Any], tea
     annotations = {
         **identity.annotations(),
         f"{PREFIX}/requested-by": identity.requester,
-        f"{PREFIX}/repository": str(values.get("repository", "")),
+        f"{PREFIX}/repository": str(values.get("repository") or PLATFORM_REPOSITORY),
         f"{PREFIX}/parameters": json.dumps(values),
     }
     labels = {TASK_LABEL: "true", f"{PREFIX}/agent": agent.name, f"{PREFIX}/team": team or "platform-team",
@@ -160,6 +175,7 @@ def job_manifest(agent: PlatformAgent, task_id: str, values: dict[str, Any], tea
         {"name": "GIT_API_URL", "value": os.environ.get("GIT_API_URL", "http://gitea.platform-system.svc:3000")},
         {"name": "GIT_URL", "value": os.environ.get("GIT_URL", "http://localhost:3000")},
         {"name": "GIT_OWNER", "value": os.environ.get("GIT_OWNER", "platform")},
+        {"name": "PLATFORM_REPOSITORY", "value": PLATFORM_REPOSITORY},
         {"name": "GIT_USERNAME", "valueFrom": {"secretKeyRef": {"name": git_secret, "key": "username"}}},
         {"name": "GIT_PASSWORD", "valueFrom": {"secretKeyRef": {"name": git_secret, "key": "password"}}},
     ]

@@ -1,0 +1,39 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: knowledge-base
+  title: Knowledge base
+  description: >-
+    Coming soon. A searchable knowledge base for your application or your agents (retrieval-augmented generation): it indexes the documents you give it and answers with the passages it used.
+  tags: [coming-soon, ai, rag, search]
+spec:
+  owner: platform-team
+  type: ai-capability
+  parameters:
+    - title: Knowledge base
+      required: [environment, sources]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        sources:
+          title: Sources
+          type: string
+          description: Repositories or folders to index, comma-separated.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Knowledge base requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The knowledge base is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.

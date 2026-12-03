@@ -3,7 +3,7 @@ apiVersion: platform.starterkit.dev/v1alpha1
 kind: PlatformAgent
 metadata:
   name: service-docs
-  title: Service documentation agent
+  title: Component Doc Writer
   description: >-
     Writes the documentation of a repository from its code, so the service
     has its own pages in the developer portal: what it does, its
@@ -25,7 +25,7 @@ spec:
   permissions:
     write: true
     # Documentation only: never the code, the build, the pipeline or the API
-    # contracts (those are the API documentation agent's).
+    # contracts (those are the API Doc Writer's).
     protectedPaths: [".platform/**", ".gitea/**", ".github/**", "src/main/**", "src/test/**", "pom.xml", "build.gradle", "Dockerfile", "docs/api/**"]
     maxChangedFiles: 12
   model:

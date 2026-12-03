@@ -11,11 +11,12 @@ is something a person decides on: a pull request or a review.
 | [`version-upgrade`](version-upgrade) | Pull request | Upgrades Java, Spring Boot and libraries, with the code changes they need | `legacy-orders-service` |
 | [`api-docs`](api-docs) | Pull request | OpenAPI and AsyncAPI contracts, a guide and the catalog entries, from the code | `shipments-service` |
 | [`service-docs`](service-docs) | Pull request | The service's own documentation in the portal (TechDocs): overview, architecture, configuration, operations and dependencies, linking to the engineering standards it follows | `notifications-service` |
+| [`capability-proposer`](capability-proposer) | Pull request in the platform repository | New Capabilities Proposer: finds patterns several repositories build by hand and proposes them as capability definitions for the platform team (platform team only) | `legacy-orders-service,shipments-service,notifications-service` |
 | [`pr-review`](pr-review) | Review on the pull request | Bugs, security, compatibility and tests, against the engineering standards; with focus `security`, the OWASP Top 10 and the SBOM scan | the pull request of `version-upgrade` or `vulnerability-fix` |
 | [`vulnerability-fix`](vulnerability-fix) | Pull request | Fixes the known vulnerabilities the pipeline found in the SBOM, with the smallest change and a table of each fix | `notifications-service` |
 
-Coming soon in Self Service: the test agent and the DevOps agent, and for
-applications, AI gateway access and a knowledge base.
+Coming soon in Self Service (cards tagged `coming-soon`, `test-agent/` and
+`devops-agent/`): the test agent and the DevOps agent.
 
 The sample repositories are in [`demo/repositories`](../../../demo/repositories)
 and `make up` publishes them in the Git server.
@@ -115,7 +116,7 @@ The vulnerabilities come from the supply chain gate of the pipeline
 scan (Trivy) of every push to main, on the branch `platform-supply-chain-evidence`.
 
 Or in the portal, **Self Service → AI agents for your repositories**, or ask your
-agent: *"Ask the platform's version upgrade agent to upgrade legacy-orders-service
+agent: *"Ask the platform's Component Version Upgrader to upgrade legacy-orders-service
 and then review its pull request."* After a demo,
 `platform/capabilities/delivery/git-server/seed-sample-repos.sh --reset` puts the
 sample repositories back as they were.
@@ -125,8 +126,12 @@ sample repositories back as they were.
 A folder with `agent.yaml` (`kind: PlatformAgent`: parameters, output,
 permissions, model and guardrails) and `instructions.md` (its prompt). The
 platform API offers it on its next start and `create-agent-accounts.sh` gives it
-its Git account; add a form in
-[`catalog/templates/agents`](../../access/portal/catalog/templates/agents) for the portal.
+its Git account; its `template.yaml` (in the same folder) is its form in Self
+Service, under *Platform agents* (`spec.type: ai-agent`). An agent with
+`spec.target: platform` (the New Capabilities Proposer) reads the repositories it
+is given under `.sources/` and opens its pull request in the platform repository;
+only the platform team runs it. `permissions.writablePaths` limits what it may
+write.
 
 ```bash
 pip install -e 'platform/capabilities/agents/runner[test]'

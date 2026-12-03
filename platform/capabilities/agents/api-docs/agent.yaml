@@ -3,7 +3,7 @@ apiVersion: platform.starterkit.dev/v1alpha1
 kind: PlatformAgent
 metadata:
   name: api-docs
-  title: API documentation agent
+  title: API Doc Writer
   description: >-
     Documents the APIs of a repository from its code: an OpenAPI contract for
     the REST endpoints, an AsyncAPI contract for the events it publishes and

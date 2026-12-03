@@ -5,7 +5,7 @@ apiVersion: platform.starterkit.dev/v1alpha1
 kind: PlatformAgent
 metadata:
   name: version-upgrade
-  title: Version upgrade agent
+  title: Component Version Upgrader
   description: >-
     Brings a repository up to date: Java, framework and library versions,
     with the code changes they need (javax to jakarta, removed APIs,
@@ -41,7 +41,7 @@ spec:
     - id: GR-1
       rule: Never pushes to the default branch; every change goes in a new branch and a pull request.
     - id: GR-2
-      rule: Never merges; a person reviews the pull request, with the help of the pull request review agent.
+      rule: Never merges; a person reviews the pull request, with the help of the Pull Request Reviewer.
     - id: GR-3
       rule: Only reads and writes files of the repository it was asked for; it has no shell, network or cluster access.
     - id: GR-4

@@ -113,14 +113,14 @@ export function capabilityEntity(cap: Capability, appUrl: string, repositoryUrl?
           ? { 'backstage.io/techdocs-ref': `url:${source}`, 'backstage.io/source-location': `url:${source}` }
           : {}),
       },
-      tags: ['platform-capability', cap.stage],
+      tags: ['infrastructure', cap.stage],
       links: [
         { url: `${appUrl}/create/templates/default/request-${cap.name}`, title: `Request a ${cap.title}` },
         ...(source ? [{ url: `${appUrl}/docs/default/resource/${cap.name}`, title: 'Documentation' }] : []),
       ],
     },
     spec: {
-      type: 'platform-capability',
+      type: 'infrastructure',
       lifecycle: cap.stage,
       owner: cap.owner,
       system: 'internal-developer-platform',
@@ -233,11 +233,11 @@ export function requestTemplate(cap: Capability, appUrl: string): Entity {
       title: cap.title,
       description: `${cap.description}${costText(cap.cost)}`,
       annotations: managedBy(`request-${cap.name}`),
-      tags: ['platform-capability', cap.stage],
+      tags: ['infrastructure', cap.stage],
     },
     spec: {
       owner: cap.owner,
-      type: 'platform-capability',
+      type: 'infrastructure',
       // Sends the signed-in person's token: the platform API decides with it.
       formDecorators: [{ id: 'platform-identity' }],
       parameters: [
@@ -401,11 +401,11 @@ export function proposalEntity(
         `${spec.interface?.parameters?.length ?? 0} parameters, ${guardrails.length} guardrails and ` +
         `${spec.acceptance?.length ?? 0} acceptance criteria.`,
       annotations: { ...managedBy(`proposal/${pr.number}`), [`${PREFIX}/pull-request`]: pr.url },
-      tags: ['platform-capability', 'proposed'],
+      tags: ['infrastructure', 'proposed'],
       links: [{ url: pr.url, title: `Pull request #${pr.number}` }],
     },
     spec: {
-      type: 'platform-capability',
+      type: 'infrastructure',
       lifecycle: 'proposed',
       owner: metadata.owner,
       system: 'internal-developer-platform',

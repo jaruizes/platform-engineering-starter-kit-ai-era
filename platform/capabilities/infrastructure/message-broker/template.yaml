@@ -1,0 +1,44 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: message-broker
+  title: Message broker
+  description: >-
+    Coming soon. A managed message broker (Kafka) for your service: topics with retention, a schema registry, per-team access and quotas. Agents get the same request with smaller limits.
+  tags: [coming-soon, messaging, kafka]
+spec:
+  owner: platform-team
+  type: infrastructure
+  parameters:
+    - title: Message broker
+      required: [environment, topics]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        topics:
+          title: Topics
+          type: string
+          description: Comma-separated topic names, for example orders,payments.
+        retentionHours:
+          title: Retention (hours)
+          type: integer
+          default: 72
+          enum: [24, 72, 168]
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Message broker requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The message broker is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.

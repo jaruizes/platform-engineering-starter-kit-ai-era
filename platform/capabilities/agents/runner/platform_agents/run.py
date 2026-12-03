@@ -7,6 +7,8 @@ the platform API creates when a person or an agent asks for it.
     AGENT_REQUESTED_BY  who asked (person, or agent for person), for the record
     GIT_API_URL, GIT_URL, GIT_OWNER, GIT_USERNAME, GIT_PASSWORD
                         the Git server, with this agent's own account
+    PLATFORM_REPOSITORY the platform repository, where agents with target
+                        "platform" open their pull request (platform-starter-kit)
     ANTHROPIC_API_KEY   model access (or MODEL_PROVIDER=bedrock with AWS_REGION)
     AGENT_MODEL         default claude-opus-5-5
 
@@ -18,6 +20,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -64,6 +68,11 @@ def model_client() -> tuple[Any, str, bool]:
 
 
 SUPPLY_CHAIN_BRANCH = "platform-supply-chain-evidence"
+# Agents with target "platform" read the repositories they are given here,
+# inside the checkout of the platform repository, and never write there.
+SOURCES = ".sources"
+DEFINITION = re.compile(r"^platform/capabilities/infrastructure/[a-z0-9-]+/capability\.yaml$")
+SCHEMA = "platform/capabilities/schema/capability-definition.schema.json"
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")
 
 
@@ -128,7 +137,13 @@ def task_message(definition: AgentDefinition, values: dict[str, Any], pull: dict
     lines = [f"Task for the {definition.title}, requested by {os.environ.get('AGENT_REQUESTED_BY', 'a person')}.",
              "", "Parameters:"]
     lines += [f"- {key}: {value}" for key, value in values.items() if value not in (None, "")]
-    lines += ["", "The repository is checked out in your workspace."]
+    if definition.target == "platform":
+        sources = [n for n in str(values.get("repositories", "")).split(",") if n]
+        lines += ["", "Your workspace is a checkout of the platform repository: you write your proposals there.",
+                  f"The repositories to analyze are read-only, under {SOURCES}/: "
+                  + ", ".join(f"{SOURCES}/{n}/" for n in sources) + "."]
+    else:
+        lines += ["", "The repository is checked out in your workspace."]
     if context:
         lines.append(context)
     if pull is not None:
@@ -149,10 +164,9 @@ def footer(definition: AgentDefinition, task_id: str, outcome: Outcome) -> str:
               f"about {usage['estimatedCostUsd']} USD._")
 
 
-def deliver(git: GitServer, definition: AgentDefinition, values: dict[str, Any], workdir: Path, base: str,
-            task_id: str, outcome: Outcome) -> dict[str, Any]:
+def deliver(git: GitServer, definition: AgentDefinition, values: dict[str, Any], repository: str, workdir: Path,
+            base: str, task_id: str, outcome: Outcome) -> dict[str, Any]:
     """Does in the Git server what the agent's output means."""
-    repository = values["repository"]
     if outcome.output == "review":
         number = int(values["pullRequest"])
         comments = [{**c, "body": f"**{c.get('severity', 'suggestion')}**: {c['body']}"} for c in outcome.comments]
@@ -183,7 +197,8 @@ def deliver(git: GitServer, definition: AgentDefinition, values: dict[str, Any],
 def run_task(definition: AgentDefinition, parameters: dict[str, Any], task_id: str, git: GitServer,
              client: Any, model: str, first_party: bool, workdir: Path) -> dict[str, Any]:
     values = definition.values(parameters)
-    repository = values["repository"]
+    platform = definition.target == "platform"
+    repository = os.environ.get("PLATFORM_REPOSITORY", "platform-starter-kit") if platform else values["repository"]
     pull, diff = None, None
     if definition.output == "review":
         pull = git.pull_request(repository, int(values["pullRequest"]))
@@ -199,14 +214,58 @@ def run_task(definition: AgentDefinition, parameters: dict[str, Any], task_id: s
     context = load_context(definition, git, repository, values)
     checkout = workdir / "repo"
     git.clone(repository, checkout, ref)
-    workspace = Workspace(checkout, definition.write, definition.protected_paths, definition.max_changed_files)
+    protected = definition.protected_paths
+    if platform:
+        clone_sources(git, values, checkout)
+        protected = (*protected, f"{SOURCES}/**")
+    workspace = Workspace(checkout, definition.write, protected, definition.max_changed_files,
+                          writable=definition.writable_paths)
     outcome = loop.run(client, definition, workspace, definition.instructions + PLATFORM_RULES,
                        task_message(definition, values, pull, diff, context), model=model, first_party=first_party,
                        log=lambda line: print(line, flush=True))
-    result = deliver(git, definition, values, checkout, base, task_id, outcome)
+    if platform:
+        outcome.summary += definitions_check(checkout, workspace.changed)
+    result = deliver(git, definition, values, repository, checkout, base, task_id, outcome)
     summary = outcome.summary if len(outcome.summary) <= MAX_SUMMARY else outcome.summary[:MAX_SUMMARY] + "..."
     return {**result, "title": outcome.title, "summary": summary, "turns": outcome.turns, "model": model,
             "usage": outcome.usage.describe()}
+
+
+def clone_sources(git: GitServer, values: dict[str, Any], checkout: Path) -> None:
+    """The repositories an agent with target "platform" analyzes, read-only and out of its commit."""
+    sources = checkout / SOURCES
+    sources.mkdir()
+    for name in [n for n in str(values.get("repositories", "")).split(",") if n]:
+        info = git.repository(name)
+        if info is None:
+            raise AgentFailed(f"There is no repository {name}.")
+        git.clone(name, sources / name, info.get("default_branch") or "main")
+        shutil.rmtree(sources / name / ".git", ignore_errors=True)
+    with (checkout / ".git/info/exclude").open("a") as exclude:
+        exclude.write(f"\n/{SOURCES}/\n")
+
+
+def definitions_check(checkout: Path, changed: set[str]) -> str:
+    """The capability definitions the agent wrote, checked against the schema, for the reviewer."""
+    written = sorted(p for p in changed if DEFINITION.match(p) and (checkout / p).is_file())
+    if not written:
+        return ""
+    try:
+        import yaml
+        from jsonschema import Draft202012Validator
+
+        validator = Draft202012Validator(json.loads((checkout / SCHEMA).read_text()))
+    except (ImportError, OSError, ValueError) as err:
+        return f"\n\n**Schema check:** not run ({err})."
+    lines = ["", "", "**Schema check** (`capability-definition.schema.json`):"]
+    for path in written:
+        try:
+            problems = [f"/{'/'.join(str(p) for p in e.absolute_path)} {e.message}"
+                        for e in validator.iter_errors(yaml.safe_load((checkout / path).read_text()))]
+        except yaml.YAMLError as err:
+            problems = [f"not valid YAML: {err}"]
+        lines.append(f"- `{path}`: " + ("valid" if not problems else "**not valid**: " + "; ".join(problems[:5])))
+    return "\n".join(lines)
 
 
 def write_result(result: dict[str, Any]) -> None:

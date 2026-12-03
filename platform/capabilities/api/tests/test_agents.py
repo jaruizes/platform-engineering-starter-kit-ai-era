@@ -14,7 +14,7 @@ P = "platform.starterkit.dev/"
 
 def test_the_platform_offers_its_agents_to_people_and_agents(platform):
     offered = {a["name"]: a for a in platform.list_agents()}
-    assert set(offered) == {"api-docs", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
+    assert set(offered) == {"api-docs", "capability-proposer", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
     assert offered["pr-review"]["output"] == "review"
     assert offered["pr-review"]["parameters"]["pullRequest"]["type"] == "integer"
     assert any(g.startswith("GR-1: Never approves") for g in offered["pr-review"]["guardrails"])
@@ -37,7 +37,7 @@ def test_an_agent_runs_an_agent_for_its_person_as_a_job(platform):
     assert env["GIT_PASSWORD"]["valueFrom"]["secretKeyRef"]["name"] == "agent-version-upgrade-git"
     assert env["AGENT_REQUESTED_BY"]["value"] == "claude-code for marta"
     event = platform.record.events[-1]
-    assert event["action"] == "AgentTaskStarted" and "Version upgrade agent to work on legacy-orders-service" in event["message"]
+    assert event["action"] == "AgentTaskStarted" and "Component Version Upgrader to work on legacy-orders-service" in event["message"]
 
 
 def test_only_the_teams_of_the_repository_run_agents_on_it(platform):
@@ -105,3 +105,23 @@ def test_the_owner_team_comes_from_the_catalog_info():
     assert owner_team("kind: Component\nspec:\n  owner: group:default/checkout\n") == "checkout"
     assert owner_team("kind: API\nspec: {owner: payments}\n---\nkind: Component\nspec: {owner: retail}\n") == "retail"
     assert owner_team("not: [valid") is None and owner_team("kind: Component\n") is None
+
+
+def test_only_the_platform_team_asks_for_capability_proposals_in_the_platform_repository(platform):
+    with pytest.raises(Forbidden, match="not platform-team"):
+        platform.run_agent(MARTA, "capability-proposer", {"repositories": "legacy-orders-service"})
+    assert platform.record.events[-1]["action"] == "RequestDenied"
+    with pytest.raises(NotFound, match="nowhere"):
+        platform.run_agent(ANA, "capability-proposer", {"repositories": "shipments-service, nowhere"})
+    with pytest.raises(InvalidRequest, match="between 1 and 10"):
+        platform.run_agent(ANA, "capability-proposer", {"repositories": ",".join(f"r{i}" for i in range(11))})
+    result = platform.run_agent(ANA, "capability-proposer", {
+        "repositories": "http://localhost:3000/platform/legacy-orders-service.git shipments-service,shipments-service",
+        "focus": "caches"})
+    assert (result["repository"], result["team"]) == ("platform-starter-kit", "platform-team")
+    manifest, _ = platform.cluster.jobs[result["task"]]
+    env = {e["name"]: e.get("value") for e in manifest["spec"]["template"]["spec"]["containers"][0]["env"]}
+    assert json.loads(env["AGENT_PARAMETERS"]) == {"repositories": "legacy-orders-service,shipments-service",
+                                                   "focus": "caches"}
+    assert env["PLATFORM_REPOSITORY"] == "platform-starter-kit"
+    assert manifest["metadata"]["annotations"][P + "repository"] == "platform-starter-kit"

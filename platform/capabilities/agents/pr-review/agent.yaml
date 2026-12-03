@@ -3,7 +3,7 @@ apiVersion: platform.starterkit.dev/v1alpha1
 kind: PlatformAgent
 metadata:
   name: pr-review
-  title: Pull request review agent
+  title: Pull Request Reviewer
   description: >-
     Reviews a pull request against the engineering standards and the
     repository's own rules: correctness, security, compatibility, tests and

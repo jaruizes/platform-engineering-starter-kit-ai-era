@@ -34,6 +34,7 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 | Aprobar o rechazar una petición | `platformctl approve <id> --note "Prueba de carga"` · `platformctl reject <id> --note "Usa uno medium"` | Aprobadores del equipo, nunca sobre lo que pidió su propio agente |
 | Ver los agentes de plataforma | `platformctl agents` | Cualquiera |
 | Pedir trabajo a un agente | `platformctl agent run version-upgrade repository=legacy-orders-service` | Miembros del equipo propietario del repositorio |
+| Proponer capacidades a partir de patrones | `platformctl agent run capability-proposer repositories=legacy-orders-service,shipments-service,notifications-service focus="..."` | platform-team |
 | Seguir una tarea | `platformctl agent status version-upgrade-<task>` · `platformctl agent tasks` | Miembros del equipo |
 | SBOM y vulnerabilidades de un servicio | `platformctl supply-chain notifications-service` | Miembros del equipo |
 | Qué servicios usan una librería | `platformctl component commons-text [--version 1.9]` | Busca solo en los servicios de mis equipos |

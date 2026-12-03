@@ -505,16 +505,31 @@ class Platform:
             raise golden_paths.InvalidRequest(
                 f"There is no platform agent '{name}'. Available: {', '.join(sorted(self.agents)) or 'none'}.")
         values = agent.check(parameters or {})
-        repository = values["repository"]
-        exists, team = self.git.repository_team(repository)
-        if not exists:
-            raise NotFound(f"There is no repository '{repository}' in the Git server.")
-        try:
-            authz.require_team(identity, team, f"run the {agent.title} on {repository}")
-        except Forbidden as denied:
-            self._deny(identity, denied, f"asked the {agent.title} to work on {repository}", repository,
-                       "PlatformAgent")
-            raise
+        if agent.target == "platform":
+            # It reads the repositories it is given and proposes in the platform
+            # repository: work of the platform team, which reads every team's code.
+            repository, team = platform_agents.PLATFORM_REPOSITORY, "platform-team"
+            sources = [n for n in str(values.get("repositories", "")).split(",") if n]
+            try:
+                authz.require_team(identity, team, f"run the {agent.title}")
+            except Forbidden as denied:
+                self._deny(identity, denied, f"asked the {agent.title} to analyze {', '.join(sources)}",
+                           repository, "PlatformAgent")
+                raise
+            missing = [n for n in sources if not self.git.repository_team(n)[0]]
+            if missing:
+                raise NotFound(f"There is no repository {', '.join(missing)} in the Git server.")
+        else:
+            repository = values["repository"]
+            exists, team = self.git.repository_team(repository)
+            if not exists:
+                raise NotFound(f"There is no repository '{repository}' in the Git server.")
+            try:
+                authz.require_team(identity, team, f"run the {agent.title} on {repository}")
+            except Forbidden as denied:
+                self._deny(identity, denied, f"asked the {agent.title} to work on {repository}", repository,
+                           "PlatformAgent")
+                raise
         task_id = platform_agents.new_task_id()
         manifest = platform_agents.job_manifest(agent, task_id, values, team, identity)
         self.cluster.create_agent_job(manifest)

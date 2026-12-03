@@ -31,7 +31,7 @@ def repo(tmp_path):
 # --- Definitions -------------------------------------------------------------------------------
 
 def test_the_agents_are_defined_with_their_guardrails():
-    assert set(AGENTS) == {"api-docs", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
+    assert set(AGENTS) == {"api-docs", "capability-proposer", "pr-review", "service-docs", "version-upgrade", "vulnerability-fix"}
     assert AGENTS["pr-review"].output == "review" and not AGENTS["pr-review"].write
     assert AGENTS["version-upgrade"].output == "pull-request" and AGENTS["version-upgrade"].write
     assert "src/main/**" in AGENTS["api-docs"].protected_paths
@@ -40,7 +40,8 @@ def test_the_agents_are_defined_with_their_guardrails():
         if definition.write:
             assert ".platform/**" in definition.protected_paths, definition.name
     for definition in AGENTS.values():
-        assert definition.parameters["repository"]["required"]
+        key = "repositories" if definition.target == "platform" else "repository"
+        assert definition.parameters[key]["required"]
         assert definition.guardrails and definition.instructions.strip()
 
 
@@ -176,19 +177,19 @@ def test_a_pull_request_on_its_own_branch_never_on_main(repo, monkeypatch):
     (repo / "pom.xml").write_text("<project><version>3.5.0</version></project>\n")
     git = FakeGit()
     outcome = loop.Outcome("pull-request", title="Upgrade", summary="Summary", turns=4)
-    result = run.deliver(git, AGENTS["version-upgrade"], {"repository": "legacy-orders-service"}, repo, "main",
+    result = run.deliver(git, AGENTS["version-upgrade"], {"repository": "legacy-orders-service"}, "legacy-orders-service", repo, "main",
                          "t1", outcome)
     assert result["pullRequest"]["number"] == 7 and result["branch"] == "agent/version-upgrade-t1"
     repository, branch, message, author = git.pushed[0]
     assert branch != "main" and "Requested-by: claude-code for marta" in message
-    assert author == ("Version upgrade agent", "version-upgrade@agents.starterkit.local")
+    assert author == ("Component Version Upgrader", "version-upgrade@agents.starterkit.local")
     assert "requested by claude-code for marta" in git.pulls[0][4]
     assert "Model unknown" in git.pulls[0][4]
 
 
 def test_no_pull_request_without_changes(repo):
     git = FakeGit()
-    result = run.deliver(git, AGENTS["version-upgrade"], {"repository": "x"}, repo, "main", "t1",
+    result = run.deliver(git, AGENTS["version-upgrade"], {"repository": "x"}, "x", repo, "main", "t1",
                          loop.Outcome("pull-request", title="Nothing"))
     assert result["output"] == "no-changes" and git.pushed == []
 
@@ -197,7 +198,7 @@ def test_reviews_comment_or_request_changes_and_fall_back_to_the_body(repo):
     git = FakeGit()
     outcome = loop.Outcome("review", summary="Two problems", verdict="request_changes",
                            comments=[{"path": "a.java", "line": 500, "severity": "blocking", "body": "Fix it"}])
-    result = run.deliver(git, AGENTS["pr-review"], {"repository": "x", "pullRequest": 3}, repo, "main", "t2",
+    result = run.deliver(git, AGENTS["pr-review"], {"repository": "x", "pullRequest": 3}, "x", repo, "main", "t2",
                          outcome)
     assert result["verdict"] == "request_changes"
     assert git.reviews[0][3] == "REQUEST_CHANGES" and git.reviews[0][4][0]["body"].startswith("**blocking**")
@@ -278,3 +279,67 @@ def test_service_docs_links_to_standards_that_exist_and_leaves_the_api_contracts
     assert len(links) >= 8
     for page in links:
         assert (standards / f"{page}.md").is_file(), page
+
+
+# --- New Capabilities Proposer: reads other repositories, proposes in the platform one -----------
+
+CAPABILITIES = Path(__file__).resolve().parents[3]
+
+
+def git_repo(root, files):
+    root.mkdir(parents=True)
+    for path, text in files.items():
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(text)
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"], cwd=root, check=True)
+    return root
+
+
+class LocalGit(FakeGit):
+    def __init__(self, repositories):
+        super().__init__()
+        self.repositories = repositories
+
+    def repository(self, name):
+        return {"default_branch": "main"} if name in self.repositories else None
+
+    def clone(self, name, target, ref=None):
+        subprocess.run(["git", "clone", "-q", str(self.repositories[name]), str(target)], check=True)
+
+
+def test_the_proposer_reads_the_repositories_and_only_writes_definitions_in_the_platform_one(tmp_path, monkeypatch):
+    agent = AGENTS["capability-proposer"]
+    assert agent.target == "platform" and agent.parameters["repositories"]["type"] == "repositories"
+    schema = (CAPABILITIES / "schema/capability-definition.schema.json").read_text()
+    postgres = (CAPABILITIES / "infrastructure/postgres-database/capability.yaml").read_text()
+    platform = git_repo(tmp_path / "platform", {
+        "platform/capabilities/schema/capability-definition.schema.json": schema,
+        "platform/capabilities/infrastructure/postgres-database/capability.yaml": postgres})
+    orders = git_repo(tmp_path / "orders", {"README.md": "Orders, with its own Redis cache\n"})
+    payments = git_repo(tmp_path / "payments", {"README.md": "Payments, with its own Redis cache\n"})
+    git = LocalGit({"platform-starter-kit": platform, "orders": orders, "payments": payments})
+    monkeypatch.setenv("PLATFORM_REPOSITORY", "platform-starter-kit")
+
+    def fake_loop(client, definition, workspace, system, task, **_):
+        assert ".sources/orders/" in task and ".sources/payments/" in task
+        assert "Redis" in workspace.read_file(".sources/payments/README.md")
+        for forbidden in (".sources/orders/README.md", "platform/capabilities/golden-paths/x/template.yaml",
+                          "platform/capabilities/infrastructure/postgres-database/composition.yaml"):
+            with pytest.raises(Refused):
+                workspace.write_file(forbidden, "x")
+        workspace.write_file("platform/capabilities/infrastructure/redis-cache/capability.yaml",
+                             postgres.replace("name: postgres-database", "name: redis-cache"))
+        workspace.write_file("platform/capabilities/infrastructure/broken/capability.yaml", "kind: Nope\n")
+        return loop.Outcome("pull-request", title="Proposed capabilities: redis-cache", summary="Two teams cache.")
+
+    monkeypatch.setattr(run.loop, "run", fake_loop)
+    result = run.run_task(agent, {"repositories": "orders,payments"}, "t9", git, None, "m", True, tmp_path / "work")
+    assert result["output"] == "pull-request" and git.pulls[0][0] == "platform-starter-kit"
+    body = git.pulls[0][4]
+    assert "`platform/capabilities/infrastructure/redis-cache/capability.yaml`: valid" in body
+    assert "`platform/capabilities/infrastructure/broken/capability.yaml`: **not valid**" in body
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=tmp_path / "work/repo", capture_output=True,
+                            text=True).stdout
+    assert ".sources" not in status and "redis-cache" in status

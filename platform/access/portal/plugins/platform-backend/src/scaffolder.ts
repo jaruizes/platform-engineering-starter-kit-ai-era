@@ -255,9 +255,12 @@ export function createCapabilityProposalAction(api: PlatformApiClient) {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+const entityName = (value: unknown) =>
+  typeof value === 'string' && value.includes(':') ? value.split('/').pop() : value;
+
 /**
  * Runs a platform agent (API documentation, version upgrade, pull request
- * review) on a repository, on behalf of the signed-in person, and waits for
+ * review, capability proposals...) on behalf of the signed-in person, and waits for
  * its result: the pull request or the review is the output of the task.
  */
 export function createAgentRunAction(api: PlatformApiClient, options = { pollMs: 10_000, maxWaitMs: 25 * 60_000 }) {
@@ -282,7 +285,9 @@ export function createAgentRunAction(api: PlatformApiClient, options = { pollMs:
         Object.entries(ctx.input.parameters)
           .filter(([, v]) => v !== undefined && v !== null && v !== '')
           // Pickers return refs (component:default/x): the agent wants the name.
-          .map(([k, v]) => [k, typeof v === 'string' && v.includes(':') ? v.split('/').pop() : v]),
+          // A multiple picker returns a list: the agent takes the names separated by commas.
+          .map(([k, v]) => [k, Array.isArray(v) ? v.map(entityName).join(',') : entityName(v)])
+          .filter(([, v]) => v !== ''),
       );
       let task: AgentTask;
       try {

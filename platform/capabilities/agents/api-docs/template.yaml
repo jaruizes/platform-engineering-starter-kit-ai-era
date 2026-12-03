@@ -1,0 +1,49 @@
+# The Self Service form of this platform agent (api-docs): the portal sends it
+# to the platform API, which checks who asks and runs the agent.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-api-docs
+  title: API Doc Writer
+  description: >-
+    Documents the APIs of a repository from its code: OpenAPI for REST,
+    AsyncAPI for events, a guide and the catalog entries, so the APIs appear
+    in the portal. It opens a pull request.
+  tags: [ai-agent, api, documentation]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: API documentation
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          description: A service of your teams, for example shipments-service.
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+        audience:
+          title: Who reads it
+          description: Empty for developers of other teams who integrate with the service.
+          type: string
+  steps:
+    - id: run
+      name: The API Doc Writer reads the code (a few minutes)
+      action: platform:agent:run
+      input:
+        agent: api-docs
+        parameters:
+          repository: ${{ parameters.repository }}
+          audience: ${{ parameters.audience }}
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: What the agent documented
+        content: ${{ steps.run.output.summary }}

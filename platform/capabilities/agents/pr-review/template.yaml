@@ -1,0 +1,55 @@
+# The Self Service form of this platform agent (pr-review): the portal sends it
+# to the platform API, which checks who asks and runs the agent.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-pr-review
+  title: Pull Request Reviewer
+  description: >-
+    Reviews a pull request against the engineering standards and the
+    repository's own rules: bugs, security, compatibility and tests. It
+    comments on the lines; a person still approves and merges.
+  tags: [ai-agent, review]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: Pull request
+      required: [repository, pullRequest]
+      properties:
+        repository:
+          title: Repository
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+        pullRequest:
+          title: Pull request number
+          type: integer
+          minimum: 1
+        focus:
+          title: Focus
+          description: >-
+            Anything to look at especially. "security" reviews it against the
+            OWASP Top 10 and the service's SBOM scan. Empty for a complete review.
+          type: string
+  steps:
+    - id: run
+      name: The Pull Request Reviewer reads the pull request (one or two minutes)
+      action: platform:agent:run
+      input:
+        agent: pr-review
+        parameters:
+          repository: ${{ parameters.repository }}
+          pullRequest: ${{ parameters.pullRequest }}
+          focus: ${{ parameters.focus }}
+  output:
+    links:
+      - title: Review on the pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: Review
+        content: ${{ steps.run.output.summary }}

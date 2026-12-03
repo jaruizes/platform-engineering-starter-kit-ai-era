@@ -92,10 +92,18 @@ check(any(m.get('config', {}).get('claim.value') == 'person' for m in portal_cli
 sync = subprocess.run(['python3', str(ROOT / 'platform/access/identity/sync-organization.py'), '--check'],
                       capture_output=True, text=True)
 check(sync.returncode == 0, sync.stdout.strip() or sync.stderr.strip())
-templates = [*sorted((ROOT / 'platform/access/portal/catalog/templates').glob('*/template*.yaml')),
-             *sorted((ROOT / 'platform/capabilities/golden-paths').glob('*/template.yaml'))]
+# Every Self Service form lives with its capability (platform/capabilities/<category>/<name>/template.yaml).
+templates = sorted(p for p in (ROOT / 'platform/capabilities').rglob('template.yaml') if 'skeleton' not in p.parts)
+check(not (ROOT / 'platform/access/portal/catalog/templates').exists(),
+      'Self Service forms go with their capability in platform/capabilities, not in the portal')
+CATEGORIES = {'infrastructure', 'platform-capability', 'ai-agent', 'ai-capability', 'service', 'website'}
 for template in templates:
     text = template.read_text()
+    kind = re.search(r'^  type: (\S+)$', text, re.M)
+    check(kind is not None and kind.group(1) in CATEGORIES,
+          f'{template.relative_to(ROOT)}: spec.type must be a Self Service category ({", ".join(sorted(CATEGORIES))})')
+    if 'debug:log' in text:
+        check('coming-soon' in text, f'{template.relative_to(ROOT)}: a card that only records the request is tagged coming-soon')
     if 'action: platform:' in text:
         check(re.search(r'formDecorators:\s*\n\s*- id: platform-identity', text) is not None,
               f'{template.relative_to(ROOT)}: declare formDecorators: [{{id: platform-identity}}]')

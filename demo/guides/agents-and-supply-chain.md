@@ -2,7 +2,7 @@
 
 > **Este documento es un runbook del presentador.** Los prompts son ejemplos; lo interesante es ver cómo la persona, o su agente, pide el trabajo a la plataforma y cómo la plataforma lo ejecuta con su propia identidad, sus guardrails y una salida que decide una persona: una pull request o una revisión.
 
-La demo enseña cinco capacidades de IA de la plataforma sobre los repositorios de ejemplo que `make up` publica en Gitea:
+La demo enseña seis capacidades de IA de la plataforma sobre los repositorios de ejemplo que `make up` publica en Gitea:
 
 | Acto | Qué se ve | Repositorio | Salida | Duración |
 |---|---|---|---|---|
@@ -10,6 +10,7 @@ La demo enseña cinco capacidades de IA de la plataforma sobre los repositorios 
 | 2 | Revisar esa pull request contra los estándares | `legacy-orders-service` | Revisión con comentarios | 5 min |
 | 3 | Documentar las APIs REST y de eventos a partir del código, y la documentación del servicio en el portal | `shipments-service`, `notifications-service` | Pull requests y la pestaña Docs | 10 min |
 | 4 | SBOM y vulnerabilidades: qué lleva cada servicio, quién usa una librería, remediación y revisión de seguridad (OWASP) | `notifications-service` | Evidencia, pull request y revisión | 15 min |
+| 5 | La plataforma aprende de los equipos: un agente busca patrones repetidos en los repositorios y propone nuevas capacidades | Los tres repositorios de ejemplo | Pull request en el repositorio de la plataforma | 10 min |
 
 Los actos son independientes: se pueden hacer en otro orden o solo algunos. El acto 4 es el que responde a lo que preguntan los clientes sobre SBOM, vulnerabilidades y OWASP.
 
@@ -59,7 +60,7 @@ Un SBOM (*Software Bill of Materials*) es la lista de ingredientes de un servici
 
 `legacy-orders-service` es un servicio de pedidos en Spring Boot 2.7.18 sobre Java 11, con lo típico de un servicio que nadie ha tocado en años: `javax.*`, `WebSecurityConfigurerAdapter`, springfox, JUnit 4 y librerías antiguas (`commons-lang3` 3.9, `guava` 28.2). Compila y pasa sus tests.
 
-**Desde el portal** (como marta): *Self Service → AI agents for your repositories → Version upgrade agent*, repositorio `legacy-orders-service`, objetivo vacío (los estándares: Java 21 y Spring Boot 3.5). El formulario espera a la tarea y enseña el enlace a la pull request.
+**Desde el portal** (como marta): *Self Service → AI agents for your repositories → Component Version Upgrader*, repositorio `legacy-orders-service`, objetivo vacío (los estándares: Java 21 y Spring Boot 3.5). El formulario espera a la tarea y enseña el enlace a la pull request.
 
 **Desde el CLI:**
 
@@ -89,7 +90,7 @@ Sobre la pull request del acto 1 (normalmente la `#1`):
 platform/access/cli/platformctl.py agent run pr-review repository=legacy-orders-service pullRequest=1
 ~~~
 
-O en el portal: *Pull request review agent*, o con el agente: *«Ahora pide al agente de revisión de la plataforma que revise esa pull request.»*
+O en el portal: *Pull Request Reviewer*, o con el agente: *«Ahora pide al agente de revisión de la plataforma que revise esa pull request.»*
 
 **Qué observar:**
 
@@ -120,7 +121,7 @@ Abrir **Docs** en el portal: arriba, **Platform and standards** (los estándares
 platform/access/cli/platformctl.py agent run service-docs repository=notifications-service
 ~~~
 
-O desde Self Service, **Service documentation agent**.
+O desde Self Service, **Component Doc Writer**.
 
 **Qué observar:**
 
@@ -166,7 +167,7 @@ Con el agente:
 platform/access/cli/platformctl.py agent run vulnerability-fix repository=notifications-service
 ~~~
 
-En el portal: *Vulnerability remediation agent*, severidad mínima `HIGH`. Con el agente:
+En el portal: *Vulnerabilities Fixer*, severidad mínima `HIGH`. Con el agente:
 
 > Pide al agente de remediación de vulnerabilidades de la plataforma que arregle las vulnerabilidades de notifications-service.
 
@@ -193,7 +194,29 @@ Con `focus=security`, el agente de revisión recorre el OWASP Top 10 sobre el c�
 - **Agentes donde aportan:** arreglar (con el cambio mínimo y una tabla trazable) y revisar con criterio (OWASP), siempre en una pull request.
 - **Personas donde se decide:** carlos lee la tabla, la revisión y el pipeline, y fusiona.
 
-## 5. Variante: todo desde el agente de la persona
+## 5. Acto 5 — Proponer nuevas capacidades a partir de los repositorios
+
+Se hace como **ana** (platform-team): el agente lee el código de varios equipos, así que solo lo lanza el equipo de plataforma. Como marta, la plataforma lo deniega y queda en la auditoría.
+
+Desde Self Service, **Platform agents → New Capabilities Proposer**, eligiendo los tres repositorios de ejemplo, o:
+
+~~~bash
+platform/access/cli/platformctl.py agent run capability-proposer \
+  repositories=legacy-orders-service,shipments-service,notifications-service \
+  focus="Integraciones o infraestructura que varios servicios montan a mano"
+~~~
+
+**Qué observar:**
+
+- La pull request va al **repositorio de la plataforma** (`platform-starter-kit`), no a los de los equipos. Cada propuesta es un `platform/capabilities/infrastructure/<nombre>/capability.yaml` con el mismo formato que el formulario *New platform capability*: problema, evidencia (repositorio y fichero de cada caso), interfaz, guardarraíles y criterios de aceptación.
+- Al pie de la descripción, el resultado de validar cada definición contra el esquema.
+- Mientras la PR está abierta, cada propuesta aparece en el catálogo como capacidad *proposed*.
+- No puede escribir nada más: ni los repositorios que analiza (los lee en `.sources/`, fuera del commit), ni el código de la plataforma, ni una capacidad que ya existe. Si encuentra algo que la plataforma ya tiene planeado (las tarjetas *coming soon*), lo dice en el resumen en lugar de proponerlo otra vez.
+- Si el equipo de plataforma acepta una, sigue el camino de siempre: un agente la construye en esa misma rama con la skill `build-platform-capability` y una persona la valida.
+
+**Mensaje del acto:** la plataforma no solo sirve a los equipos; también aprende de lo que hacen a mano y lo convierte en capacidades, con una persona decidiendo.
+
+## 6. Variante: todo desde el agente de la persona
 
 Un único prompt en Claude Code, como marta:
 
@@ -203,7 +226,7 @@ Esperable: `get_supply_chain_status` o `find_component`, `run_platform_agent` (`
 
 **Control de identidad:** repetirlo como luis. La plataforma deniega cada petición sobre repositorios de checkout, y queda en la auditoría (`RequestDenied`).
 
-## 6. Diagnóstico y límites actuales
+## 7. Diagnóstico y límites actuales
 
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
@@ -221,7 +244,7 @@ Límites que conviene decir si preguntan:
 - Los agentes no ejecutan el build: lo ejecuta el pipeline sobre su pull request.
 - La primera ejecución real con modelo debe probarse antes de la demo: los tiempos y el coste por tarea (en el pie de cada pull request) son orientativos.
 
-## 7. Limpieza
+## 8. Limpieza
 
 Deja los repositorios de ejemplo como al principio y borra las tareas de los agentes:
 

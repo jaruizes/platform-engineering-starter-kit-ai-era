@@ -58,7 +58,7 @@ app:
         tags: [cross-cutting]
       services:
         title: Service documentation
-        subtitle: Each repository documents itself. The documentation agent writes it for repositories that have none.
+        subtitle: Each repository documents itself. The Component Doc Writer writes it for repositories that have none.
     # The home page. Every text is optional: what is left out keeps the
     # default of the portal (in English).
     home:

@@ -17,22 +17,19 @@ app:
           title: Self Service
     - sub-page:scaffolder/templates:
         config:
+          # The categories of Self Service, by the spec.type of each template.
+          # Cards tagged coming-soon (not built yet) stand out in their category.
           groups:
-            - title: Environments
-              filter: { spec.type: environment }
-            - title: Applications and services
-              filter: { spec.type: { $in: [service, website] } }
-            - title: AI agents for your repositories
+            - title: Infrastructure
+              filter: { spec.type: infrastructure }
+            - title: Platform capability
+              filter: { spec.type: platform-capability }
+            - title: Platform agents
               filter: { spec.type: ai-agent }
             - title: AI for your applications
               filter: { spec.type: ai-capability }
-            - title: Data, messaging and infrastructure
-              filter:
-                $all:
-                  - { spec.type: platform-capability }
-                  - $not: { metadata.tags: { $contains: platform-team } }
-            - title: For the platform team
-              filter: { metadata.tags: { $contains: platform-team } }
+            - title: Applications and services
+              filter: { spec.type: { $in: [service, website] } }
 
 organization:
   name: Platform Starter Kit
@@ -181,6 +178,8 @@ catalog:
   # The file targets are paths inside the portal image (WORKDIR /app), where
   # the Dockerfile copies them from the rest of the repository:
   #   ./catalog/...        platform/access/portal/catalog/
+  #   ./capabilities/templates/<path>/template.yaml
+  #                        platform/capabilities/<path>/template.yaml (build context capabilities)
   #   ./golden-paths/<gp>/ platform/capabilities/golden-paths/<gp>/ (build context <gp>)
   #   ./standards/         platform/cognitive/knowledge/standards/ (build context standards)
   locations:
@@ -192,15 +191,13 @@ catalog:
       target: ./catalog/ai.yaml
     - type: file
       target: ./catalog/services.yaml
+    # The Self Service form of every capability, kept in its folder of
+    # platform/capabilities: infrastructure (environments and what is coming
+    # soon), platform agents and AI for applications. The forms of the
+    # infrastructure capabilities built from a definition come from the
+    # cluster (plugins/platform-backend).
     - type: file
-      target: ./catalog/templates/environment/template.yaml
-    # Cards of capabilities the platform does not offer yet, so the Self
-    # Service page shows where it is going. They only record the request.
-    - type: file
-      target: ./catalog/templates/coming-soon/templates.yaml
-    # The platform agents (platform/capabilities/agents).
-    - type: file
-      target: ./catalog/templates/agents/templates.yaml
+      target: ./capabilities/templates/**/template.yaml
     - type: file
       target: ./golden-paths/spring-service/template.yaml
     - type: file

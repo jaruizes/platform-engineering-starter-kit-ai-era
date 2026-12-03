@@ -1,0 +1,39 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: secrets-vault
+  title: Secrets vault
+  description: >-
+    Coming soon. A secrets path for your service with rotation and audit: the service reads them at runtime, nobody copies them into repositories or agents' prompts.
+  tags: [coming-soon, security, secrets]
+spec:
+  owner: platform-team
+  type: infrastructure
+  parameters:
+    - title: Secrets vault
+      required: [environment, service]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        service:
+          title: Service
+          type: string
+          description: Service that reads the secrets.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Secrets vault requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The secrets vault is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.

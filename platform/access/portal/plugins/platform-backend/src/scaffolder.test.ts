@@ -64,6 +64,22 @@ describe('platform:agent:run', () => {
     expect(outputs.url).toMatch(/pulls\/1$/);
   });
 
+  it('sends the repositories of a multiple picker as names separated by commas', async () => {
+    const api = {
+      runAgent: jest.fn(async () => ({ status: 'accepted', task: 'capability-proposer-1', repository: 'platform-starter-kit' })),
+      agentTask: jest.fn(async () => ({ status: 'succeeded', task: 'capability-proposer-1', result: { output: 'no-changes' } })),
+    };
+    const { ctx } = context({
+      agent: 'capability-proposer',
+      parameters: { repositories: ['component:default/orders', 'component:default/payments'], focus: '', maxProposals: 3 },
+    });
+    await createAgentRunAction(api, { pollMs: 0, maxWaitMs: 1000 }).handler(ctx);
+    expect(api.runAgent).toHaveBeenCalledWith('martas-token', 'capability-proposer', {
+      repositories: 'orders,payments',
+      maxProposals: 3,
+    });
+  });
+
   it('follows the task with its follow token, not the person\'s token that expires', async () => {
     const api = {
       runAgent: jest.fn(async () => ({ status: 'accepted', task: 'api-docs-2', repository: 'x', follow: 'f-token' })),

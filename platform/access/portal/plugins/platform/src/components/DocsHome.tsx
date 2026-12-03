@@ -133,7 +133,7 @@ export const DocsHome = ({
         'Each repository documents itself and links to the standards it follows.',
       empty:
         texts.services?.empty ??
-        'No service has documentation yet. The documentation agent can write it for a repository.',
+        'No service has documentation yet. The Component Doc Writer can write it for a repository.',
     },
   ];
 

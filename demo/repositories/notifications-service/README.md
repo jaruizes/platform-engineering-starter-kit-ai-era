@@ -7,8 +7,8 @@ API. Spring Boot 3.5 on Java 21.
 
 It is a sample repository of the platform with known vulnerabilities in two
 libraries pinned long ago (`commons-text` 1.9, `guava` 31.1-jre). Its
-pipeline's supply chain gate finds them; then try the **vulnerability
-remediation agent** (Self Service, `run_platform_agent` or
+pipeline's supply chain gate finds them; then try the **Vulnerabilities
+Fixer** (Self Service, `run_platform_agent` or
 `platformctl agent run vulnerability-fix repository=notifications-service`),
-and the **pull request review agent** on its pull request with the focus
+and the **Pull Request Reviewer** on its pull request with the focus
 `security`.
