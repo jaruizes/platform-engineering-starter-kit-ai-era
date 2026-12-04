@@ -14,3 +14,5 @@ spec:
   port: 8080
   size: medium
   database: shop-notifications-db
+  # The environment's Kafka (deploy/message-broker.yaml of the shop repository).
+  messageBroker: shop

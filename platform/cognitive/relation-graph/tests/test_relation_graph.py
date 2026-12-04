@@ -90,15 +90,6 @@ def test_kafka_down_degrades_tracking_and_notices_and_orders_keep_selling(graph)
     assert "shop-bff" not in components and "shop-web" not in components
 
 
-def test_shipments_down_breaks_tracking_only(graph):
-    answer = graph.impact("Seguir mi envío") if False else graph.impact("shop-shipments")
-    features = by_name(answer["features"])
-    assert features["feature-seguir-mi-envio"]["severity"] == "down"
-    assert features["feature-recibir-avisos"]["severity"] == "degraded"
-    assert "feature-comprar" not in features
-    assert by_name(answer["components"])["shop-bff"]["severity"] == "down"
-
-
 def test_a_database_takes_its_service_and_its_features(graph):
     answer = graph.impact("shop-payments-db")
     assert by_name(answer["features"])["feature-comprar"]["severity"] == "down"
@@ -108,10 +99,12 @@ def test_a_database_takes_its_service_and_its_features(graph):
 
 def test_a_feature_needs_its_path_its_resources_and_its_events(graph):
     needs = by_name(graph.needs("Seguir mi envío")["needs"])
-    assert needs["shop-shipments"]["ifItFails"] == "down"
-    assert needs["shop-shipments-db"]["ifItFails"] == "down"
+    # Shipments has a fallback (the order is shown without its tracking); orders has none.
+    assert needs["shop-shipments"]["ifItFails"] == "degraded"
+    assert needs["shop-shipments-db"]["ifItFails"] == "degraded"
     assert needs["shop-kafka"]["ifItFails"] == "degraded"
-    assert needs["shop-orders"]["ifItFails"] == "degraded"
+    assert needs["shop-orders"]["ifItFails"] == "down"
+    assert needs["shop-orders-db"]["ifItFails"] == "down"
     assert "shop-inventory" not in needs and "shop-payments" not in needs
 
 
@@ -178,3 +171,18 @@ def test_it_rebuilds_from_the_catalog_when_stale():
     assert graph.summary()["nodes"]["Feature"] == 3
     now[0] = 61
     assert graph.summary()["nodes"]["Feature"] == 4
+
+
+def test_a_dependency_with_a_fallback_degrades_instead_of_breaking(graph):
+    # The BFF shows the order without its shipment when shop-shipments fails
+    # (annotation platform.starterkit.dev/optional-dependencies).
+    answer = graph.impact("shop-shipments")
+    features = by_name(answer["features"])
+    assert features["feature-seguir-mi-envio"]["severity"] == "degraded"
+    assert "fallback" in features["feature-seguir-mi-envio"]["why"]
+    components = by_name(answer["components"])
+    assert components["shop-bff"]["severity"] == "degraded"
+    assert "shop-web" not in components
+    assert "feature-comprar" in answer["unaffectedFeatures"]
+    # Orders is not optional for tracking: without it the feature is down.
+    assert by_name(graph.impact("shop-orders")["features"])["feature-seguir-mi-envio"]["severity"] == "down"

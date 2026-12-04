@@ -47,10 +47,13 @@ metadata:
   description: >-
     Customers see where their paid order is. Shipments creates the shipment
     when it gets the order-paid event from orders (Kafka) and the web shows
-    its tracking through the BFF.
+    the order (from orders) and its tracking (from shipments) through the
+    BFF. Without shipments the order is still shown, without its tracking.
   tags: [feature, business, shipping, tracking, delivery]
   annotations:
     platform.starterkit.dev/environment: shop
+    # The BFF shows the order without its shipment when shipments fails.
+    platform.starterkit.dev/optional-dependencies: component:default/shop-shipments
 spec:
   type: feature
   lifecycle: production
@@ -59,6 +62,7 @@ spec:
   dependsOn:
     - component:default/shop-web
     - component:default/shop-bff
+    - component:default/shop-orders
     - component:default/shop-shipments
 ---
 apiVersion: backstage.io/v1alpha1

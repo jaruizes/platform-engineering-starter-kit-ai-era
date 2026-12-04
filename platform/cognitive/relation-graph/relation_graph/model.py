@@ -30,9 +30,16 @@ Edges always go from what needs to what is needed, `NEEDS {kind, mode}`:
     publishes-to  component -> broker           buffered with an outbox (annotation
                                                 platform.starterkit.dev/publishing: outbox), else sync
 
+A calls, uses or realized-by edge is `optional` instead of `sync` when the
+dependent names its target in the annotation
+platform.starterkit.dev/optional-dependencies (comma-separated refs, such as
+api:default/shop-shipments-api): it has a fallback and keeps answering, with
+less, when that piece fails.
+
 `sync` means the dependent fails when what it needs fails; `async` means it
 keeps answering but stops getting new events; `buffered` means it keeps
-working and its events wait until the broker is back. analysis.py turns
+working and its events wait until the broker is back; `optional` means it
+keeps answering without what that piece gives it. analysis.py turns
 paths of these edges into answers.
 """
 
@@ -188,6 +195,12 @@ def build(documents: Iterable[dict[str, Any]]) -> Graph:
         spec = document.get("spec") or {}
         annotations = (document.get("metadata") or {}).get("annotations") or {}
         outbox = str(annotations.get(f"{PREFIX}/publishing") or "").lower() == "outbox"
+        optional = {ref(r.strip(), "component") for r in
+                    str(annotations.get(f"{PREFIX}/optional-dependencies") or "").split(",") if r.strip()}
+
+        def needed(target: str) -> str:
+            return "optional" if target in optional else "sync"
+
         for dependency in spec.get("dependsOn") or []:
             target = ref(dependency, "component")
             if not target or target not in graph.nodes:
@@ -195,11 +208,11 @@ def build(documents: Iterable[dict[str, Any]]) -> Graph:
             target_kind = graph.nodes[target].kind
             if node.kind == "Feature":
                 graph.add_edge(source, target, "realized-by" if target_kind in ("Component", "Feature") else "uses",
-                               "sync")
+                               needed(target))
             elif target_kind in ("Component", "Feature"):
-                graph.add_edge(source, target, "calls", "sync")
+                graph.add_edge(source, target, "calls", needed(target))
             elif target_kind == "Resource":
-                graph.add_edge(source, target, "uses", "sync")
+                graph.add_edge(source, target, "uses", needed(target))
         for provided in spec.get("providesApis") or []:
             found = api(provided)
             if not found:
@@ -216,5 +229,6 @@ def build(documents: Iterable[dict[str, Any]]) -> Graph:
             if not found:
                 continue
             is_event = found.type in EVENT_TYPES
-            graph.add_edge(source, found.ref, "consumes" if is_event else "calls", "async" if is_event else "sync")
+            graph.add_edge(source, found.ref, "consumes" if is_event else "calls",
+                           "async" if is_event else needed(found.ref))
     return graph

@@ -4,7 +4,8 @@ A path is a chain of NEEDS edges (model.py): refs[0] needs refs[1] ... needs
 refs[-1]. When refs[-1] fails, refs[0] is affected:
 
     down       every edge is sync: it stops working (or the part that uses it does)
-    degraded   some edge is async: it keeps answering, but gets no new events
+    degraded   some edge is async: it keeps answering, but gets no new events;
+               or optional: it has a fallback and answers with less
     buffered   it publishes to the failed broker through an outbox: it keeps
                working and its events wait until the broker is back
 
@@ -13,7 +14,8 @@ Two rules keep the answers true to how the system behaves:
 - A buffered edge stops the failure: only the publisher itself is told (its
   events wait); nothing that needs the publisher is affected through it.
 - Degradation does not travel up through calls: a service that calls one
-  that gets no new events still gets answers, so it is not affected.
+  that gets no new events, or that answers with less, still gets answers,
+  so it is not affected.
 - A feature lists its path (the components that serve it) explicitly, so
   from a feature the calls between components are not followed: if
   shipments fails, the BFF still serves Comprar. A feature still needs the
@@ -30,6 +32,7 @@ from .model import Graph
 from .store import Path
 
 SEVERITY = {"down": 3, "degraded": 2, "buffered": 1}
+DEGRADING = {"async", "optional"}
 CALLS = {"calls", "provided-by"}
 
 
@@ -51,12 +54,13 @@ def severity(path: Path, graph: Graph) -> str | None:
     if "buffered" in path.modes[1:]:
         return None
     # A caller of something degraded still gets its answers (with no new data): it is not affected.
-    first_async = next((i for i, mode in enumerate(path.modes) if mode == "async"), None)
-    if first_async is not None and any(kind in CALLS for kind in path.kinds[:first_async]):
-        return None
+    for mode in DEGRADING:
+        first = next((i for i, m in enumerate(path.modes) if m == mode), None)
+        if first is not None and any(kind in CALLS for kind in path.kinds[:first]):
+            return None
     if path.modes and path.modes[0] == "buffered":
         return "buffered"
-    return "degraded" if "async" in path.modes else "down"
+    return "degraded" if DEGRADING & set(path.modes) else "down"
 
 
 def worst(paths: list[Path], graph: Graph, pick: int) -> dict[str, Hit]:
@@ -83,13 +87,20 @@ WHY = {
     "down": "stops working: it needs {target} synchronously",
     "degraded": "keeps answering, but gets no new events while {target} is down",
     "buffered": "keeps working: its events wait in its outbox until {target} is back",
+    "fallback": "keeps answering without what {target} gives it (it has a fallback)",
 }
 
 
 def _entry(graph: Graph, hit: Hit, target: str) -> dict[str, Any]:
     node = graph.nodes[hit.ref]
     return {**node.summary(), "severity": hit.severity, "path": chain(hit.path, graph),
-            "why": WHY[hit.severity].format(target=graph.nodes[target].name)}
+            "why": WHY[_reason(hit)].format(target=graph.nodes[target].name)}
+
+
+def _reason(hit: Hit) -> str:
+    if hit.severity == "degraded" and "async" not in hit.path.modes:
+        return "fallback"
+    return hit.severity
 
 
 def impact(graph: Graph, paths_to: list[Path], target: str) -> dict[str, Any]:
@@ -115,7 +126,8 @@ def impact(graph: Graph, paths_to: list[Path], target: str) -> dict[str, Any]:
         "summary": {level: sum(1 for e in components + features if e["severity"] == level)
                     for level in ("down", "degraded", "buffered")},
         "note": "down: stops working (sync dependency); degraded: keeps answering but gets no new events "
-                "(async, through the message broker); buffered: keeps working, its events wait in an outbox.",
+                "(async, through the message broker) or answers with less (it has a fallback); buffered: keeps "
+                "working, its events wait in an outbox.",
     }
 
 

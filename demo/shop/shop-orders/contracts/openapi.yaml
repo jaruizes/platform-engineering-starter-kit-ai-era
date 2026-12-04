@@ -5,4 +5,88 @@ info:
   title: shop-orders
   description: Orders of the shop. Reserves stock, charges the card and announces every paid order.
   version: 0.1.0
-paths: {}
+paths:
+  /api/orders:
+    post:
+      summary: Places an order. Reserves the stock (shop-inventory), charges the card (shop-payments) and announces it on order-paid.
+      operationId: placeOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlaceOrderRequest"}
+      responses:
+        "201":
+          description: Paid.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}
+        "400": {description: Not a valid order., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "402": {description: The card was declined., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Not enough stock., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-orders-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    get:
+      summary: The orders of a customer, newest first.
+      operationId: listOrders
+      parameters:
+        - {name: email, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The orders.
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Order"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-orders-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/orders/{id}:
+    get:
+      summary: An order.
+      operationId: getOrder
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The order.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}
+        "404": {description: No such order., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-orders-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    PlaceOrderRequest:
+      type: object
+      required: [email, cardNumber, lines]
+      properties:
+        email: {type: string, format: email}
+        cardNumber: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: {type: string}
+              quantity: {type: integer, minimum: 1}
+    Order:
+      type: object
+      properties:
+        id: {type: string, example: ORD-9B30EE7A}
+        email: {type: string}
+        status: {type: string, enum: [PAID]}
+        totalCents: {type: integer, format: int64}
+        lines: {type: array, items: {$ref: "#/components/schemas/ReservedLine"}}
+        placedAt: {type: string, format: date-time}
+    ReservedLine:
+      type: object
+      properties:
+        sku: {type: string}
+        name: {type: string}
+        quantity: {type: integer}
+        unitPriceCents: {type: integer, format: int64}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

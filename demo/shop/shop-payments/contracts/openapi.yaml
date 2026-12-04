@@ -5,4 +5,62 @@ info:
   title: shop-payments
   description: Card payments of the shop's orders.
   version: 0.1.0
-paths: {}
+paths:
+  /api/payments:
+    post:
+      summary: Charges an order to a card, once per order (cards ending in 0000 are declined).
+      operationId: chargeOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ChargeRequest"}
+      responses:
+        "201":
+          description: Approved.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}
+        "402":
+          description: Declined.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}
+        "400": {description: Not a valid charge., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-payments-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/payments/{orderId}:
+    get:
+      summary: The payment of an order.
+      operationId: getPayment
+      parameters:
+        - {name: orderId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The payment.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Payment"}}}
+        "404": {description: Not charged., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-payments-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    ChargeRequest:
+      type: object
+      required: [orderId, amountCents, cardNumber]
+      properties:
+        orderId: {type: string}
+        amountCents: {type: integer, format: int64, minimum: 1}
+        cardNumber: {type: string, example: "4242 4242 4242 4242"}
+    Payment:
+      type: object
+      properties:
+        orderId: {type: string}
+        amountCents: {type: integer, format: int64}
+        cardLast4: {type: string}
+        status: {type: string, enum: [APPROVED, DECLINED]}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

@@ -5,4 +5,128 @@ info:
   title: shop-bff
   description: Backend for the shop's web, one API for the storefront over the shop's services.
   version: 0.1.0
-paths: {}
+paths:
+  /api/products:
+    get:
+      summary: The shop's products (shop-inventory).
+      operationId: listProducts
+      responses:
+        "200":
+          description: The products.
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Product"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-inventory-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/checkout:
+    post:
+      summary: Buys the cart (shop-orders).
+      operationId: checkout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CheckoutRequest"}
+      responses:
+        "201":
+          description: Paid.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Order"}}}
+        "402": {description: The card was declined., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Not enough stock., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-orders-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/orders/{id}/tracking:
+    get:
+      summary: Where an order is (shop-orders and shop-shipments). If shop-shipments fails the order is still shown and unavailable names what fails.
+      operationId: trackOrder
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The order and its shipment, if any.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Tracking"}}}
+        "404": {description: No such order., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-orders-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/notices:
+    get:
+      summary: The notices of a customer (shop-notifications).
+      operationId: listNotices
+      parameters:
+        - {name: email, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The notices.
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Notice"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-notifications-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        sku: {type: string}
+        name: {type: string}
+        priceCents: {type: integer, format: int64}
+        available: {type: integer}
+    CheckoutRequest:
+      type: object
+      required: [email, cardNumber, lines]
+      properties:
+        email: {type: string}
+        cardNumber: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: {type: string}
+              quantity: {type: integer, minimum: 1}
+    Shipment:
+      type: object
+      nullable: true
+      properties:
+        orderId: {type: string}
+        status: {type: string}
+        carrier: {type: string}
+        trackingCode: {type: string}
+        dispatchedAt: {type: string}
+    Tracking:
+      type: object
+      properties:
+        order: {$ref: "#/components/schemas/Order"}
+        shipment: {$ref: "#/components/schemas/Shipment"}
+        unavailable: {type: array, items: {type: string}}
+    Notice:
+      type: object
+      properties:
+        orderId: {type: string}
+        kind: {type: string}
+        text: {type: string}
+        at: {type: string}
+    Order:
+      type: object
+      properties:
+        id: {type: string, example: ORD-9B30EE7A}
+        email: {type: string}
+        status: {type: string, enum: [PAID]}
+        totalCents: {type: integer, format: int64}
+        lines: {type: array, items: {$ref: "#/components/schemas/ReservedLine"}}
+        placedAt: {type: string, format: date-time}
+    ReservedLine:
+      type: object
+      properties:
+        sku: {type: string}
+        name: {type: string}
+        quantity: {type: integer}
+        unitPriceCents: {type: integer, format: int64}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

@@ -17,6 +17,8 @@ metadata:
     # its live state and to say what to read when it fails.
     platform.starterkit.dev/environment: shop
     platform.starterkit.dev/runbook: http://localhost:3000/platform/shop-bff/src/branch/main/docs/operations.md
+    # Tracking falls back to the order alone when shop-shipments fails.
+    platform.starterkit.dev/optional-dependencies: api:default/shop-shipments-api
   tags: [java, spring-boot, bff, storefront, tienda]
   links:
     - url: http://localhost:7007/docs/default/component/engineering-standards/backend-spring-v2/architecture-rules/
