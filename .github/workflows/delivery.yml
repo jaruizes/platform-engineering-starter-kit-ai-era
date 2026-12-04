@@ -3,28 +3,11 @@
 # by Argo CD with its database, and answers when called.
 name: Delivery
 
+# It builds a whole platform in a cluster (about 10 minutes): it is not a check
+# of pull requests to this repository. Run it by hand (Actions > Delivery > Run
+# workflow) before a release or after changing the pipelines or Golden Paths.
 on:
-  pull_request:
-    paths:
-      - platform/capabilities/delivery/**
-      - platform/capabilities/golden-paths/**
-      - platform/capabilities/delivery/git-server/**
-      - platform/governance/policies/**
-      - platform/integrations/crossplane/**
-      - platform/access/mcp/**
-      - platform/capabilities/api/**
-      - platform/capabilities/golden-paths/spring-service/**
-      - platform/capabilities/golden-paths/angular-app/**
-      - deploy/local/**
-      - deploy/install.sh
-      - .github/workflows/delivery.yml
-  push:
-    branches: [main]
-    paths:
-      - platform/capabilities/delivery/**
-      - platform/capabilities/golden-paths/spring-service/**
-      - platform/capabilities/golden-paths/angular-app/**
-      - .github/workflows/delivery.yml
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -74,7 +74,7 @@ make capability NAME=postgres-database   # platform/capabilities/tools/check.sh 
 4. **Acceptance tests** with a cluster from `make up`: installs the capability (`tools/install.sh`) and runs `tests/e2e` as a person and as an agent. `--no-e2e` skips them.
 5. **Traceability** (`tools/capctl.py trace`): writes `TRACEABILITY.md`, with a checklist for what only a person can judge.
 
-CI runs the same on every pull request ([`.github/workflows/capabilities.yml`](../../.github/workflows/capabilities.yml)): steps 1 to 3 first, then a local platform without the portal for the acceptance tests.
+CI runs steps 1 to 3 on every pull request ([`.github/workflows/capabilities.yml`](../../.github/workflows/capabilities.yml)); the acceptance tests, in a local platform without the portal, run by hand (Actions > Platform capabilities > Run workflow) because they take several minutes.
 
 Tools: Python 3.12 with [`requirements.txt`](requirements.txt), the [Crossplane CLI](https://docs.crossplane.io/latest/cli/) and the [Kyverno CLI](https://kyverno.io/docs/kyverno-cli/), in the versions of [`versions.env`](../../deploy/local/versions.env).
 
