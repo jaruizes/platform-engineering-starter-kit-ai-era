@@ -1,0 +1,26 @@
+# GR-1: in an ephemeral environment, and outside one.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-1-in-environment
+  namespace: env-shop
+spec:
+  size: small
+  topics: order-paid
+---
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-1-outside-environment
+  namespace: default
+spec:
+  size: small
+---
+# GR-2: env-full already has one.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-2-second-broker
+  namespace: env-full
+spec:
+  size: small

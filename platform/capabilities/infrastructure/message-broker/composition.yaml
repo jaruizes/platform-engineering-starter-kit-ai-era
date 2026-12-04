@@ -1,0 +1,237 @@
+# Generated from capability.yaml (implementation: Apache Kafka in KRaft mode,
+# one node, no operator, persistent storage) by the build-platform-capability skill.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: message-broker
+  labels:
+    platform.starterkit.dev/capability: message-broker
+spec:
+  compositeTypeRef:
+    apiVersion: platform.starterkit.dev/v1alpha1
+    kind: MessageBroker
+  mode: Pipeline
+  pipeline:
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $xr := .observed.composite.resource }}
+            {{- $name := $xr.metadata.name }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $server := printf "%s-kafka" $name }}
+            {{- $secret := printf "%s-kafka-connection" $name }}
+            {{- $bootstrap := printf "%s.%s.svc.cluster.local:9092" $server $ns }}
+            {{- /* Capacity and estimated cost per size, from the definition's cost model. */}}
+            {{- $sizes := dict
+                  "small"  (dict "memory" "768Mi"  "heap" "-Xms256m -Xmx384m" "storage" "1Gi" "cost" "0.80")
+                  "medium" (dict "memory" "1536Mi" "heap" "-Xms512m -Xmx1g"   "storage" "5Gi" "cost" "2.50") }}
+            {{- $size := get $sizes ($xr.spec.size | default "small") }}
+            {{- $retention := mul (int ($xr.spec.retentionHours | default 72)) 3600000 }}
+            {{- $deploy := dig "resources" "server" "resource" dict .observed }}
+            {{- $available := dig "status" "availableReplicas" 0 $deploy }}
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: {{ $secret }}
+              labels:
+                app.kubernetes.io/name: {{ $server }}
+                app.kubernetes.io/managed-by: platform
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: connection
+                gotemplating.fn.crossplane.io/ready: "True"
+            type: Opaque
+            stringData:
+              bootstrapServers: {{ $bootstrap }}
+            ---
+            apiVersion: v1
+            kind: PersistentVolumeClaim
+            metadata:
+              name: {{ $server }}-data
+              labels:
+                app.kubernetes.io/name: {{ $server }}
+                app.kubernetes.io/managed-by: platform
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: storage
+                gotemplating.fn.crossplane.io/ready: "True"
+            spec:
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: {{ $size.storage }}
+            ---
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: {{ $server }}
+              labels:
+                app.kubernetes.io/name: {{ $server }}
+                app.kubernetes.io/component: message-broker
+                app.kubernetes.io/managed-by: platform
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: server
+                {{- if ge (int $available) 1 }}
+                gotemplating.fn.crossplane.io/ready: "True"
+                {{- end }}
+            spec:
+              replicas: 1
+              # One node on one volume: never run two at once.
+              strategy:
+                type: Recreate
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: {{ $server }}
+              template:
+                metadata:
+                  labels:
+                    app.kubernetes.io/name: {{ $server }}
+                    app.kubernetes.io/component: message-broker
+                    app.kubernetes.io/managed-by: platform
+                spec:
+                  automountServiceAccountToken: false
+                  securityContext:
+                    runAsNonRoot: true
+                    runAsUser: 1000
+                    runAsGroup: 1000
+                    fsGroup: 1000
+                    seccompProfile:
+                      type: RuntimeDefault
+                  containers:
+                    # Kafka in KRaft mode: one node that is broker and controller.
+                    - name: kafka
+                      image: apache/kafka:4.1.1
+                      ports:
+                        - name: kafka
+                          containerPort: 9092
+                      env:
+                        - {name: CLUSTER_ID, value: {{ printf "%s-%s" $ns $name | sha256sum | trunc 22 | quote }}}
+                        - {name: KAFKA_NODE_ID, value: "1"}
+                        - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
+                        - {name: KAFKA_LISTENERS, value: "PLAINTEXT://:9092,CONTROLLER://:9093"}
+                        - {name: KAFKA_ADVERTISED_LISTENERS, value: "PLAINTEXT://{{ $bootstrap }}"}
+                        - {name: KAFKA_CONTROLLER_LISTENER_NAMES, value: CONTROLLER}
+                        - {name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT"}
+                        - {name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093"}
+                        - {name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1"}
+                        - {name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1"}
+                        - {name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1"}
+                        - {name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS, value: "0"}
+                        # Topics are what the request lists: nobody creates one by mistake.
+                        - {name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "false"}
+                        - {name: KAFKA_LOG_RETENTION_MS, value: {{ $retention | quote }}}
+                        - {name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data/logs}
+                        - {name: KAFKA_HEAP_OPTS, value: {{ $size.heap | quote }}}
+                      readinessProbe:
+                        tcpSocket:
+                          port: kafka
+                        periodSeconds: 5
+                      livenessProbe:
+                        tcpSocket:
+                          port: kafka
+                        initialDelaySeconds: 60
+                      resources:
+                        requests:
+                          cpu: 100m
+                          memory: {{ $size.memory | quote }}
+                        limits:
+                          memory: {{ $size.memory | quote }}
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        capabilities:
+                          drop: [ALL]
+                      volumeMounts:
+                        - name: data
+                          mountPath: /var/lib/kafka/data
+                    # Creates the topics of the request with its retention (and applies a new
+                    # retention to existing ones), then stays: the pod is ready once they exist.
+                    - name: topics
+                      image: apache/kafka:4.1.1
+                      command: [sh, -c]
+                      args:
+                        - |
+                          set -e
+                          K=/opt/kafka/bin
+                          until $K/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1; do sleep 2; done
+                          for topic in $(echo "$TOPICS" | tr ',' ' '); do
+                            $K/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists \
+                              --topic "$topic" --partitions 1 --replication-factor 1 --config "retention.ms=$RETENTION_MS"
+                            $K/kafka-configs.sh --bootstrap-server localhost:9092 --alter --entity-type topics \
+                              --entity-name "$topic" --add-config "retention.ms=$RETENTION_MS"
+                          done
+                          touch /tmp/topics-ready
+                          echo "Topics ready: ${TOPICS:-none}"
+                          while true; do sleep 3600; done
+                      env:
+                        - {name: TOPICS, value: {{ $xr.spec.topics | default "" | quote }}}
+                        - {name: RETENTION_MS, value: {{ $retention | quote }}}
+                        - {name: KAFKA_HEAP_OPTS, value: "-Xmx128m"}
+                      readinessProbe:
+                        exec:
+                          command: [test, -f, /tmp/topics-ready]
+                        periodSeconds: 5
+                      resources:
+                        requests:
+                          cpu: 20m
+                          memory: 192Mi
+                        limits:
+                          memory: 256Mi
+                      securityContext:
+                        allowPrivilegeEscalation: false
+                        capabilities:
+                          drop: [ALL]
+                  volumes:
+                    - name: data
+                      persistentVolumeClaim:
+                        claimName: {{ $server }}-data
+            ---
+            apiVersion: v1
+            kind: Service
+            metadata:
+              name: {{ $server }}
+              labels:
+                app.kubernetes.io/name: {{ $server }}
+                app.kubernetes.io/managed-by: platform
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: service
+                gotemplating.fn.crossplane.io/ready: "True"
+            spec:
+              selector:
+                app.kubernetes.io/name: {{ $server }}
+              ports:
+                - name: kafka
+                  port: 9092
+                  targetPort: kafka
+            ---
+            # Security (definition): only reachable from pods in the same environment.
+            apiVersion: networking.k8s.io/v1
+            kind: NetworkPolicy
+            metadata:
+              name: {{ $server }}
+              labels:
+                app.kubernetes.io/name: {{ $server }}
+                app.kubernetes.io/managed-by: platform
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: network
+                gotemplating.fn.crossplane.io/ready: "True"
+            spec:
+              podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: {{ $server }}
+              policyTypes: [Ingress]
+              ingress:
+                - from:
+                    - podSelector: {}
+                  ports:
+                    - port: 9092
+            ---
+            apiVersion: {{ $xr.apiVersion }}
+            kind: {{ $xr.kind }}
+            status:
+              bootstrapServers: {{ $bootstrap }}
+              secretName: {{ $secret }}
+              estimatedDailyCost: {{ $size.cost | quote }}

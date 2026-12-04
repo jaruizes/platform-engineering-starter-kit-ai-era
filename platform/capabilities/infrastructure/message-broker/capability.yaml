@@ -1,0 +1,115 @@
+# Written by a platform engineer (it replaces the "coming soon" card of the
+# message broker in Self Service). Everything else in this folder was
+# generated from it with the build-platform-capability skill. Agents never
+# edit this file: a change is a new definition, reviewed like a new one.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: CapabilityDefinition
+metadata:
+  name: message-broker
+  title: Message broker (Kafka)
+  owner: group:default/platform-team
+spec:
+  purpose:
+    problem: >-
+      Services that publish and consume events (a paid order, a shipment)
+      need a Kafka to test with. Teams run it by hand in docker-compose, each
+      one differently, and agents that test a change cannot get one at all.
+    consumers: [developers, agents]
+    demandEvidence: The online shop demo (orders, shipments, notifications) and 5 requests from the coming-soon card
+
+  interface:
+    kind: MessageBroker
+    scope: Namespaced
+    parameters:
+      - name: size
+        type: string
+        enum: [small, medium]
+        default: small
+        description: Capacity of the broker. Medium has more memory and storage, and costs more.
+      - name: topics
+        type: string
+        default: ""
+        description: Comma-separated topic names to create, for example order-paid,shipment-dispatched.
+      - name: retentionHours
+        type: integer
+        minimum: 1
+        maximum: 168
+        default: "72"
+        description: How long the topics keep their messages, in hours (at most one week).
+    outputs:
+      secret: [bootstrapServers]
+      status: [bootstrapServers, secretName]
+    examples:
+      - I need Kafka for the orders and shipments services in my environment
+      - Create a message broker with the topics order-paid and shipment-dispatched in shop
+
+  guardrails:
+    everyone:
+      - id: GR-1
+        rule: Message brokers can only be created in ephemeral environments (env-* namespaces).
+        enforcement: deny
+      - id: GR-2
+        rule: Each environment can have at most 1 message broker; its services share it.
+        enforcement: deny
+    agents:
+      - id: GR-3
+        rule: Agents can only create small message brokers on their own; medium needs human approval.
+        enforcement: approval
+    cost:
+      small: "0.80"
+      medium: "2.50"
+    security:
+      dataClassification: internal
+      network: Only reachable from pods in the same environment.
+
+  acceptance:
+    - id: AC-1
+      given: an environment
+      when: someone asks for a small message broker with a topic
+      then: within 3 minutes a Secret <name>-kafka-connection has bootstrapServers, and a message published to the topic is consumed back
+      as: both
+    - id: AC-2
+      when: an agent asks for a medium message broker
+      then: the request is rejected with a message saying it needs human approval, and nothing is created
+      as: agent
+    - id: AC-3
+      when: someone asks for a message broker outside an ephemeral environment
+      then: the request is rejected with a message that explains the rule
+      as: human
+    - id: AC-4
+      given: an environment with a message broker
+      when: someone asks for a second one
+      then: the request is rejected with a message that explains the limit
+      as: human
+    - id: AC-5
+      when: someone asks for a message broker with topics and a retention
+      then: every topic exists with that retention
+      as: human
+    - id: AC-6
+      when: a pod in another environment tries to connect to the broker
+      then: the connection is refused
+      as: human
+    - id: AC-7
+      when: the message broker request is deleted
+      then: the broker, its storage and its Secret are deleted, with nothing left behind
+      as: human
+
+  implementation:
+    local: Apache Kafka in KRaft mode (one node, no ZooKeeper, no operator) in the environment, with persistent storage.
+    aws: Amazon MSK Serverless (not built yet).
+    constraints:
+      - Follow the technology policy (platform/cognitive/knowledge/standards/docs/common/technology-policy.md).
+      - No new operators or controllers in the cluster for the local version.
+
+  lifecycle:
+    ttl: Same as its environment; deleted with it.
+    backups: None; messages live as long as the retention says.
+    deletion: Deleting the request deletes the broker and its messages.
+    day2: [add topics, change retention]
+
+  ownership:
+    support: business-hours
+
+  delivery:
+    reviewers: [group:default/platform-team]
+    stage: experimental

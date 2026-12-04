@@ -1,0 +1,9 @@
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: shop
+  namespace: env-shop
+spec:
+  size: small
+  topics: order-paid,shipment-dispatched
+  retentionHours: 72
