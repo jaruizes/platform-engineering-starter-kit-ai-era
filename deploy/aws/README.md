@@ -23,6 +23,7 @@ ECR: the images of the MCP server and the portal, built on your computer
 
 - An AWS account where you can create a VPC, EKS, IAM roles, ECR, load balancers and ACM certificates.
 - On your computer: [OpenTofu](https://opentofu.org) 1.8+ (or Terraform), the AWS CLI v2, `kubectl`, `helm`, Docker with `buildx`, `openssl` and `curl`.
+- Two nodes run the platform. The demo shop (`make shop-up`) needs a third: `NODE_COUNT=3 make aws-up` (also on a cluster that is already up; about 0.09 USD more per hour).
 - The nodes are Graviton (arm64), so on an Apple Silicon Mac the images build natively. On an Intel computer, Docker builds them through emulation (slower), or use Intel nodes: `TF_VAR_node_instance_types='["m7i.large"]' TF_VAR_node_ami_type=AL2023_x86_64_STANDARD`.
 
 ## Create it
