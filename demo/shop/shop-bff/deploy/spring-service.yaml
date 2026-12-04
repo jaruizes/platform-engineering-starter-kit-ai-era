@@ -13,4 +13,3 @@ spec:
   image: ""
   port: 8080
   size: medium
-  database: shop-bff-db

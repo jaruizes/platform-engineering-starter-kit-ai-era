@@ -6,6 +6,9 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shop_inventory}
     username: ${SPRING_DATASOURCE_USERNAME:shop_inventory}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+    # Fail fast when the database is down: the caller gets an answer in seconds.
+    hikari:
+      connection-timeout: 3000
   jpa:
     hibernate:
       ddl-auto: validate

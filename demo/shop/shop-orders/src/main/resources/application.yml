@@ -6,6 +6,9 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shop_orders}
     username: ${SPRING_DATASOURCE_USERNAME:shop_orders}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+    # Fail fast when the database is down: the caller gets an answer in seconds.
+    hikari:
+      connection-timeout: 3000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -36,3 +39,24 @@ management:
 springdoc:
   api-docs:
     path: /v3/api-docs
+
+# Kafka: the platform sets SPRING_KAFKA_BOOTSTRAP_SERVERS from the environment's
+# message broker (messageBroker in deploy/spring-service.yaml).
+spring.kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  consumer:
+    group-id: shop-orders
+    auto-offset-reset: earliest
+  producer:
+    # Fail fast when the broker is down: the event stays in the outbox and is retried.
+    properties:
+      max.block.ms: 3000
+      request.timeout.ms: 3000
+      delivery.timeout.ms: 5000
+
+# The services this one calls, by their Service name in the environment.
+shop:
+  inventory:
+    url: ${SHOP_INVENTORY_URL:http://shop-inventory}
+  payments:
+    url: ${SHOP_PAYMENTS_URL:http://shop-payments}

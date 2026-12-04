@@ -73,8 +73,8 @@ images, call `kubectl apply` or deploy by hand.
 
 - `deploy/spring-service.yaml`: how the service runs (SpringService runtime Golden Path). Leave
   `spec.image` to the pipeline.
-- `deploy/database.yaml`: its PostgreSQL (postgres-database capability). The
-  connection reaches the service as `SPRING_DATASOURCE_*` variables.
+- It has no database: the BFF only composes the shop's services for the web
+  (its persistence layer is empty on purpose).
 - Follow a deployment with the platform MCP server: `get_service_status`
   says whether the pipeline, Argo CD and the service are done, and shows the
   logs when the service does not start.

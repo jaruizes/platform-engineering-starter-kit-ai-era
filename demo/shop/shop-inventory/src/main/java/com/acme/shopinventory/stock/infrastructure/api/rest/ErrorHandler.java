@@ -25,4 +25,14 @@ class ErrorHandler {
     ResponseEntity<Map<String, String>> invalid(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
     }
+
+    /** The service's own database is down or does not answer: name it, so the caller knows. */
+    @ExceptionHandler({org.springframework.dao.DataAccessException.class,
+            org.springframework.transaction.TransactionException.class})
+    ResponseEntity<Map<String, Object>> databaseDown(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                "error", "shop-inventory cannot reach its database",
+                "dependency", "shop-inventory-db",
+                "chain", java.util.List.of("shop-inventory-db")));
+    }
 }

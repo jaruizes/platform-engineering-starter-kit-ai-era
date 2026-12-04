@@ -1,17 +1,17 @@
 spring:
   application:
     name: shop-bff
-  datasource:
-    # Environment-specific values come from SPRING_DATASOURCE_* variables (DR-010).
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shop_bff}
-    username: ${SPRING_DATASOURCE_USERNAME:shop_bff}
-    password: ${SPRING_DATASOURCE_PASSWORD:}
-  jpa:
-    hibernate:
-      ddl-auto: validate
-    open-in-view: false
-  flyway:
-    locations: classpath:db/migration
+
+# The services this one calls, by their Service name in the environment.
+shop:
+  inventory:
+    url: ${SHOP_INVENTORY_URL:http://shop-inventory}
+  orders:
+    url: ${SHOP_ORDERS_URL:http://shop-orders}
+  shipments:
+    url: ${SHOP_SHIPMENTS_URL:http://shop-shipments}
+  notifications:
+    url: ${SHOP_NOTIFICATIONS_URL:http://shop-notifications}
 
 server:
   error:

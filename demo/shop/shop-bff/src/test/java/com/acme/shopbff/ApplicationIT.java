@@ -4,27 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.boot.test.context.SpringBootTest;
 
-/** The service starts against a real PostgreSQL (Testcontainers) and reports itself healthy. */
+/** The service starts (it has no database: it composes the shop's services) and reports itself healthy. */
 @SpringBootTest
-@Testcontainers
 class ApplicationIT {
-
-    @Container
-    @ServiceConnection
-    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
 
     @Autowired
     private HealthEndpoint health;
 
     @Test
-    void givenADatabase_whenTheServiceStarts_thenItIsHealthy() {
+    void whenTheServiceStarts_thenItIsHealthy() {
         assertThat(health.health().getStatus().getCode()).isEqualTo("UP");
     }
 }
