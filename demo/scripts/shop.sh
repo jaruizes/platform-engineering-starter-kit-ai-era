@@ -30,6 +30,23 @@ resolve() {
   esac
 }
 
+# The Git server: localhost:3000 with make up; otherwise (make aws-up) through
+# a port-forward, like deploy/install.sh does.
+forward=""
+trap '[[ -n "$forward" ]] && kill "$forward" 2>/dev/null || true' EXIT
+git_server() {
+  if [[ -z "${GIT_URL:-}" ]]; then
+    if curl -fsS -o /dev/null --max-time 3 http://localhost:3000/api/v1/version 2>/dev/null; then
+      export GIT_URL=http://localhost:3000
+    else
+      kubectl -n platform-system port-forward svc/gitea 13000:3000 >/dev/null 2>&1 &
+      forward=$!
+      export GIT_URL=http://localhost:13000
+      for _ in $(seq 1 30); do curl -fsS -o /dev/null --max-time 2 "$GIT_URL/api/v1/version" 2>/dev/null && break; sleep 1; done
+    fi
+  fi
+}
+
 up() {
   echo "▶ Environment shop (team checkout, large, 72 h)"
   kubectl apply -f "$ROOT/demo/shop/environment.yaml"
@@ -37,6 +54,7 @@ up() {
   # Approved exception to GR-2 of postgres-database: five services, five databases.
   kubectl label namespace "$NS" platform.starterkit.dev/database-budget=5 --overwrite
   echo "▶ Repositories of the shop in the Git server (platform/shop-*)"
+  git_server
   SAMPLES=demo/shop "$ROOT/platform/capabilities/delivery/git-server/seed-sample-repos.sh" "$@"
   cat <<'MSG'
 
@@ -85,7 +103,7 @@ case "${1:-}" in
   open) echo "The shop: http://localhost:4200"; kubectl -n "$NS" port-forward svc/shop-web 4200:80 ;;
   down)
     # The repositories first: Argo CD deletes what each one deployed.
-    GIT_URL="${GIT_URL:-http://localhost:3000}"
+    git_server
     user="$(kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.username}' | base64 -d)"
     password="$(kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d)"
     for source in "$ROOT"/demo/shop/*/; do
