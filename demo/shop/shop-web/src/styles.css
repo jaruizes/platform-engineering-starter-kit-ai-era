@@ -1,3 +1,30 @@
-:root { color-scheme: light; font-family: system-ui, sans-serif; color: #17202a; }
-body { margin: 0; background: #f4f6f8; }
-main { max-width: 60rem; margin: 4rem auto; padding: 2rem; background: white; border-radius: .75rem; }
+/* Design tokens of the demo shop: components use these variables, never colors. */
+:root {
+  color-scheme: light;
+  --ink: #17202a; --muted: #5d6d7e; --surface: #ffffff; --page: #f4f6f8; --line: #d5dbe1;
+  --accent: #1f6feb; --ok-bg: #e8f5e9; --ok-ink: #1b5e20; --error-bg: #fdecea; --error-ink: #8a1c13;
+  font-family: system-ui, sans-serif; color: var(--ink);
+}
+body { margin: 0; background: var(--page); }
+main { max-width: 60rem; margin: 2rem auto; padding: 2rem; background: var(--surface); border-radius: .75rem; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+nav a { margin-left: 1rem; color: var(--accent); text-decoration: none; }
+nav a.active { font-weight: 600; text-decoration: underline; }
+.products { list-style: none; padding: 0; }
+.products li { display: grid; grid-template-columns: 1fr 6rem 8rem 6rem; gap: .5rem; align-items: center;
+  padding: .5rem 0; border-bottom: 1px solid var(--line); }
+.price, .stock { color: var(--muted); }
+.checkout, .inline { display: flex; flex-direction: column; gap: .5rem; max-width: 24rem; margin-top: 1rem; }
+.inline { flex-direction: row; align-items: end; max-width: none; }
+label { display: flex; flex-direction: column; font-size: .9rem; color: var(--muted); }
+input { font: inherit; padding: .4rem; border: 1px solid var(--line); border-radius: .3rem; }
+button { font: inherit; padding: .4rem .9rem; border-radius: .3rem; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--surface); cursor: pointer; }
+button[type="button"] { background: var(--surface); color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+.hint { color: var(--muted); font-size: .85rem; }
+.ok { background: var(--ok-bg); color: var(--ok-ink); padding: .75rem; border-radius: .4rem; }
+.error { background: var(--error-bg); color: var(--error-ink); padding: .75rem; border-radius: .4rem; margin: 1rem 0; }
+.error code.root { font-weight: 700; text-decoration: underline; }
+.notices { padding-left: 1rem; }
+.notices time { color: var(--muted); margin-right: .5rem; }

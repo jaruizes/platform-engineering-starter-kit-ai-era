@@ -30,7 +30,23 @@ Angular budgets and the SonarQube quality gate, as the
 - [Development rules](/docs/default/component/engineering-standards/common/development-rules/)
 - [Testing](/docs/default/component/engineering-standards/common/testing/)
 
+## What it does
+
+The web of the demo shop, one lazy feature per business feature of the
+catalog: **Comprar** (`/comprar`), **Seguir mi envío** (`/envio/<order>`) and
+**Recibir avisos** (`/avisos?email=`). It calls only shop-bff, under `/api/`
+(the App's `backendService`). When a call fails, the page shows the chain of
+failing pieces that the BFF returns, root cause last, and the question to
+ask the platform (`platformctl impact <piece>`).
+
 ## Where it departs from the standard
 
-Nothing yet. When the team decides to depart from a rule, write here which
-one, why and until when.
+It is a demo, so it departs from these rules of frontend-angular-v1, until it
+is used as more than a demo:
+
+| Rule | Departure |
+|---|---|
+| FA-005 | The data-access services call the BFF with `HttpClient` by hand instead of a client generated from `contracts/openapi.yaml` of shop-bff. |
+| FA-011 | Plain CSS with design tokens (`src/styles.css`) instead of Angular Material. |
+| FA-012 | Texts are in Spanish and not marked for `@angular/localize`. |
+| FA-013, FA-015 | No sign-in (the shop is anonymous), no OpenTelemetry and no Playwright journeys. |
