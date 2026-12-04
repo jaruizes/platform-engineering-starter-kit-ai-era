@@ -7,14 +7,14 @@ The source tree follows the [Platform Engineering 2.0 logical architecture](../R
 | Access & Experience | `platform/access/portal`, `platform/access/mcp`, `platform/access/cli`, `platform/access/identity` | Channels: Backstage experience, platform/portal MCP contracts and the `platformctl` CLI, which hold no capability logic; and identity (Keycloak), which tells the platform who people and agents are |
 | Core Engineering | `platform/capabilities` | Platform API (`platform/capabilities/api`), Golden Paths, infrastructure self-service, quality and delivery |
 | AI & Agent | `platform/ai/agent-tooling` | Agent clients, shared instructions and skills; externally managed agent execution |
-| Cognitive & Knowledge | `platform/cognitive/knowledge/standards` | Versioned engineering standards, architecture context and TechDocs |
+| Cognitive & Knowledge | `platform/cognitive/knowledge/standards`, `platform/cognitive/relation-graph` | Versioned engineering standards, architecture context and TechDocs; the relation graph (the catalog as a graph in FalkorDB: impact, needs, diagnosis and search), served only through the platform API |
 | Platform Governance | `platform/governance/policies` | Kyverno identity stamping, quotas, agent guardrails and audit constraints |
 | Technology integrations | `platform/integrations/crossplane` | Crossplane control plane support |
 | Deployment | `deploy/local`, `deploy/aws`, `deploy/install.sh` | k3d and EKS foundation, platform installation |
 
-Ephemeral environments belong to **Infrastructure Self-service**: `platform/capabilities/infrastructure/environments`. PostgreSQL is another infrastructure capability.
+Ephemeral environments belong to **Infrastructure Self-service**: `platform/capabilities/infrastructure/environments`. PostgreSQL and the message broker (Kafka) are other infrastructure capabilities.
 
-**Current implementation vs roadmap:** Backstage, the MCP endpoint, Spring/Angular Golden Paths, ephemeral environments, PostgreSQL, GitOps delivery, Kyverno guardrails and deterministic quality checks have concrete implementations. Agent-specific OAuth identity, managed runtime, model gateway, RAG/GraphRAG, semantic ontology and full AI observability/FinOps are not completed merely because they are represented in the target architecture.
+**Current implementation vs roadmap:** Backstage, the MCP endpoint, Spring/Angular Golden Paths, ephemeral environments, PostgreSQL, Kafka, the relation graph, GitOps delivery, Kyverno guardrails and deterministic quality checks have concrete implementations. Agent-specific OAuth identity, managed runtime, model gateway, RAG over documents, semantic ontology and full AI observability/FinOps are not completed merely because they are represented in the target architecture.
 
 ## Ownership and rules
 

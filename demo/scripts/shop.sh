@@ -45,7 +45,7 @@ Actions, a few minutes each) and Argo CD applies their deploy/ folders to
 env-shop: the Kafka and the databases first, the services when their image
 is ready. Follow it with:
 
-  make shop-status          # or: platformctl status shop-orders
+  make shop-status          # until every piece is 1/1
   platformctl graph --sync  # the relation graph reads the new repositories now
 MSG
 }
