@@ -12,7 +12,7 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('h1')?.textContent).toContain('shop-web');
+    expect(element.querySelector('h1')?.textContent).toContain('Platform Store');
     expect(element.querySelector('nav')?.textContent).toContain('Seguir mi envío');
   });
 });

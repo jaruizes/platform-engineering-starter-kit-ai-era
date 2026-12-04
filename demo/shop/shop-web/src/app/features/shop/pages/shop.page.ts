@@ -16,6 +16,7 @@ import { ShopStore } from '../data-access/shop.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2>Comprar</h2>
+    <p class="lead">Lo que todo equipo de plataforma necesita. Pago al momento y envío con aviso.</p>
     @if (store.error(); as error) {
       <app-error-chain [error]="error" feature="Comprar" />
     }
@@ -26,7 +27,7 @@ import { ShopStore } from '../data-access/shop.store';
 
     @if (store.cart().length > 0) {
       <form [formGroup]="form" (ngSubmit)="pay()" class="checkout">
-        <h3>Tu carrito · {{ store.totalCents() | money }}</h3>
+        <h3>🛒 Tu carrito · {{ store.totalCents() | money }}</h3>
         <ul>
           @for (line of store.cart(); track line.sku) {
             <li>{{ line.quantity }} × {{ line.sku }}</li>
@@ -35,13 +36,15 @@ import { ShopStore } from '../data-access/shop.store';
         <label>Email <input type="email" formControlName="email" autocomplete="email" /></label>
         <label>Tarjeta <input formControlName="cardNumber" autocomplete="cc-number" /></label>
         <p class="hint">Cualquier tarjeta se acepta salvo las que acaban en 0000.</p>
-        <button type="submit" [disabled]="form.invalid || store.paying()">Pagar</button>
-        <button type="button" (click)="store.clear()">Vaciar</button>
+        <div class="actions">
+          <button type="submit" [disabled]="form.invalid || store.paying()">Pagar {{ store.totalCents() | money }}</button>
+          <button type="button" class="secondary" (click)="store.clear()">Vaciar</button>
+        </div>
       </form>
     }
     @if (store.order(); as order) {
       <p class="ok" role="status">
-        Pedido <strong>{{ order.id }}</strong> pagado ({{ order.totalCents | money }}).
+        🎉 Pedido <strong>{{ order.id }}</strong> pagado ({{ order.totalCents | money }}).
         <a [routerLink]="['/envio', order.id]">Seguir mi envío</a> ·
         <a [routerLink]="['/avisos']" [queryParams]="{ email: order.email }">Mis avisos</a>
       </p>

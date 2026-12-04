@@ -14,6 +14,7 @@ import { NoticesStore } from '../data-access/notices.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2>Mis avisos</h2>
+    <p class="lead">Los emails que te hemos enviado sobre tus pedidos.</p>
     <form (ngSubmit)="search()" class="inline">
       <label>Email <input type="email" [formControl]="emailControl" /></label>
       <button type="submit" [disabled]="emailControl.invalid">Ver avisos</button>
@@ -24,7 +25,7 @@ import { NoticesStore } from '../data-access/notices.store';
     @if (store.loaded() && !store.error()) {
       <ul class="notices">
         @for (notice of store.notices(); track notice.orderId + notice.kind) {
-          <li><time>{{ notice.at | date: 'short' }}</time> {{ notice.text }}</li>
+          <li><span aria-hidden="true">🔔</span><time>{{ notice.at | date: 'short' }}</time> {{ notice.text }}</li>
         } @empty {
           <li>No tienes avisos.</li>
         }

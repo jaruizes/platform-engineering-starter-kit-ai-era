@@ -23,7 +23,7 @@ ECR: the images of the MCP server and the portal, built on your computer
 
 - An AWS account where you can create a VPC, EKS, IAM roles, ECR, load balancers and ACM certificates.
 - On your computer: [OpenTofu](https://opentofu.org) 1.8+ (or Terraform), the AWS CLI v2, `kubectl`, `helm`, Docker with `buildx`, `openssl` and `curl`.
-- Two nodes run the platform. The demo shop (`make shop-up`) needs a third: `NODE_COUNT=3 make aws-up` (also on a cluster that is already up; about 0.09 USD more per hour).
+- Four nodes by default, so the demo shop (`make shop-up`) and its pipelines fit next to the platform. For a smaller cluster: `NODE_COUNT=2 make aws-up`.
 - The nodes are Graviton (arm64), so on an Apple Silicon Mac the images build natively. On an Intel computer, Docker builds them through emulation (slower), or use Intel nodes: `TF_VAR_node_instance_types='["m7i.large"]' TF_VAR_node_ami_type=AL2023_x86_64_STANDARD`.
 
 ## Create it
@@ -73,7 +73,7 @@ It deletes the volumes the cluster created (Git server, databases of the capabil
 
 ## Cost
 
-While it is up, about **0.35 USD per hour** in `eu-west-1`: the EKS control plane (0.10), two m7g.large nodes (0.18), the NAT gateway (0.05) and the load balancer (0.02), plus a few cents for volumes and traffic. Destroyed between demos, it costs nothing.
+While it is up, about **0.55 USD per hour** in `eu-west-1`: the EKS control plane (0.10), four m7g.large nodes (0.36), the NAT gateway (0.05) and the load balancer (0.02), plus a few cents for volumes and traffic. Destroyed between demos, it costs nothing.
 
 ## Security
 

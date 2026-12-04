@@ -8,7 +8,7 @@ import { ApiError } from '../core/api-error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="error" role="alert">
-      <strong>{{ error().message }}</strong>
+      <strong>⚠️ {{ error().message }}</strong>
       @if (error().chain.length > 0) {
         <p>
           Lo que falla:

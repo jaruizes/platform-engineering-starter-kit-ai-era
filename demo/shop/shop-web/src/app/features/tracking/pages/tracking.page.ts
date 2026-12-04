@@ -14,6 +14,7 @@ import { TrackingStore } from '../data-access/tracking.store';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h2>Seguir mi envío</h2>
+    <p class="lead">Escribe el número de tu pedido y te decimos por dónde va.</p>
     <form (ngSubmit)="search()" class="inline">
       <label>Pedido <input [formControl]="orderId" placeholder="ORD-…" /></label>
       <button type="submit" [disabled]="orderId.invalid">Buscar</button>
@@ -25,14 +26,16 @@ import { TrackingStore } from '../data-access/tracking.store';
       <app-error-chain [error]="error" feature="Seguir mi envío" />
     }
     @if (store.tracking(); as tracking) {
-      <p>Pedido <strong>{{ tracking.order.id }}</strong> · {{ tracking.order.totalCents | money }} · pagado</p>
+      <div class="card">
+        Pedido <strong>{{ tracking.order.id }}</strong> · {{ tracking.order.totalCents | money }} · <span class="pill">pagado</span>
+      </div>
       @if (tracking.shipment; as shipment) {
-        <p class="ok">En camino con {{ shipment.carrier }}. Seguimiento: <strong>{{ shipment.trackingCode }}</strong></p>
+        <p class="ok">🚚 En camino con {{ shipment.carrier }}. Seguimiento: <strong>{{ shipment.trackingCode }}</strong></p>
       } @else if (store.degraded()) {
         <app-error-chain [error]="{ status: 200, message: 'Ahora no podemos decirte dónde está el envío.', chain: tracking.unavailable }"
                          feature="Seguir mi envío" />
       } @else {
-        <p>Aún no ha salido del almacén.</p>
+        <p class="card">⏳ Aún no ha salido del almacén.</p>
       }
     }
   `,

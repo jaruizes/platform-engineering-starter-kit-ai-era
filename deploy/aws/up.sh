@@ -8,7 +8,7 @@
 #   credentials only) and AWS_REGION (default eu-west-1).
 # ALLOWED_CIDRS: comma-separated addresses that can reach the platform
 #   (default: the public IP of this computer).
-# NODE_COUNT: number of nodes (default 2). The demo shop (make shop-up) needs 3.
+# NODE_COUNT: number of nodes (default 4, enough for the demo shop).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

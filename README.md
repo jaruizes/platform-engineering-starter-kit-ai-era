@@ -304,7 +304,7 @@ make aws-up          # OpenTofu: VPC, EKS, ECR and a load balancer with HTTPS; t
 make aws-down        # remove everything
 ```
 
-Only your public IP can reach it. See [deploy/aws](deploy/aws/README.md) for the CA to trust, how to connect Claude Code, the cost (about 0.35 USD per hour while it is up) and what is still missing (a real login).
+Only your public IP can reach it. See [deploy/aws](deploy/aws/README.md) for the CA to trust, how to connect Claude Code, the cost (about 0.55 USD per hour while it is up) and what is still missing (a real login).
 
 ---
 
