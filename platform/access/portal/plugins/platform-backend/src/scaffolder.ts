@@ -3,46 +3,59 @@ import {
   createTemplateAction,
   scaffolderActionsExtensionPoint,
 } from '@backstage/plugin-scaffolder-node';
-import Ajv2020 from 'ajv/dist/2020';
-import YAML from 'yaml';
-import { summarizeCapability } from './capabilities';
-import { GitServer } from './git';
-import { PlatformClient, PlatformDenied } from './kubernetes';
-import { capabilitySettings } from './settings';
+import { PlatformApiClient, PlatformApiError, type AgentTask, type RequestResult } from './platformApi';
 
 const NAME = /^[a-z0-9]([-a-z0-9]{0,28}[a-z0-9])?$/;
 
+/** The secret the portal's form decorator "platform-identity" fills with the person's token. */
+export const TOKEN_SECRET = 'platformToken';
+
 /**
- * Software Templates run on behalf of a signed-in person. Agents do not use
- * them: they act through the platform MCP server, with their own identity,
- * so the agent guardrails always apply to them.
+ * Software Templates run on behalf of a signed-in person. The form decorator
+ * "platform-identity" (frontend plugin) passes the person's Keycloak access
+ * token as a task secret, and the actions call the platform API with it: the
+ * platform API decides with the person's own teams and roles. Agents do not
+ * use the templates: they act through the platform MCP server.
  */
-async function requester(ctx: {
-  user?: { ref?: string; entity?: { spec?: { profile?: { displayName?: string } } } };
+export async function personToken(ctx: {
+  secrets?: Record<string, string>;
   getInitiatorCredentials(): Promise<{ principal: unknown }>;
-}): Promise<{ ref: string; name: string }> {
+}): Promise<string> {
   const credentials = await ctx.getInitiatorCredentials();
-  const principal = credentials.principal as { type?: string; userEntityRef?: string };
-  const ref = principal?.type === 'user' ? principal.userEntityRef : undefined;
-  if (!ref) {
+  const principal = credentials.principal as { type?: string };
+  if (principal?.type !== 'user') {
+    throw new Error('Golden Path templates run on behalf of a person. AI agents use the platform MCP server.');
+  }
+  const token = ctx.secrets?.[TOKEN_SECRET];
+  if (!token) {
     throw new Error(
-      'Golden Path templates run on behalf of a person. AI agents use the platform MCP server.',
+      'The platform needs to know who you are: sign in to the portal with the platform identity ' +
+        '(Keycloak) and fill in the form again. (The template must declare the form decorator platform-identity.)',
     );
   }
-  return { ref, name: ctx.user?.entity?.spec?.profile?.displayName ?? ref };
+  return token;
 }
 
-function friendly(error: unknown): never {
-  if (error instanceof PlatformDenied) {
-    throw new Error(`The platform guardrails stopped this request: ${error.message}`);
+function friendly(error: unknown, what: string): never {
+  if (error instanceof PlatformApiError) {
+    throw new Error(`The platform did not ${what}: ${error.message}`);
   }
   throw error;
 }
 
-export function createEnvironmentAction(platform: PlatformClient) {
+/** People get what they ask for or a reason; only agents' requests wait for an approver. */
+function outcome(result: RequestResult, what: string): void {
+  if (result.status === 'accepted') return;
+  if (result.status === 'pending_approval') {
+    throw new Error(`${what} needs approval (${result.approval_id}): ${result.reason ?? ''}`);
+  }
+  throw new Error(`The platform guardrails stopped this request: ${result.reason ?? result.status}`);
+}
+
+export function createEnvironmentAction(api: PlatformApiClient) {
   return createTemplateAction({
     id: 'platform:environment:create',
-    description: 'Requests an ephemeral environment through the Environment Golden Path.',
+    description: 'Requests an ephemeral environment through the Environment Golden Path, as the signed-in person.',
     schema: {
       input: {
         name: z => z.string().regex(NAME).describe('Environment name'),
@@ -57,8 +70,7 @@ export function createEnvironmentAction(platform: PlatformClient) {
       },
     },
     async handler(ctx) {
-      const person = await requester(ctx);
-      const onBehalfOf = person.ref;
+      const token = await personToken(ctx);
       const { name, purpose, size, ttlHours } = ctx.input;
       // The EntityPicker returns a ref like group:default/checkout.
       const team = ctx.input.team.split('/').pop()!;
@@ -67,26 +79,20 @@ export function createEnvironmentAction(platform: PlatformClient) {
       }
       ctx.logger.info(`Requesting a ${size} environment '${name}' for team ${team}`);
       try {
-        await platform.createEnvironment({ name, team, purpose, size, ttlHours, onBehalfOf });
+        outcome(await api.requestEnvironment(token, { name, team, purpose, size, ttlHours }), 'The environment');
       } catch (error) {
-        friendly(error);
+        friendly(error, 'create the environment');
       }
-      await platform.record(
-        'RequestAccepted',
-        `${person.name} got a ${size} environment for team ${team} from the portal: ${purpose}`,
-        name,
-        onBehalfOf,
-      );
       ctx.output('entityRef', `resource:default/${name}`);
       ctx.output('namespace', `env-${name}`);
     },
   });
 }
 
-export function createServiceAction(platform: PlatformClient) {
+export function createServiceAction(api: PlatformApiClient) {
   return createTemplateAction({
     id: 'platform:service:deploy',
-    description: 'Deploys a service into an environment through the SpringService Golden Path.',
+    description: 'Deploys a service into an environment through the SpringService Golden Path, as the signed-in person.',
     schema: {
       input: {
         environment: z => z.string().describe('Environment to deploy into (name or entity ref)'),
@@ -100,33 +106,26 @@ export function createServiceAction(platform: PlatformClient) {
       },
     },
     async handler(ctx) {
-      const person = await requester(ctx);
-      const onBehalfOf = person.ref;
+      const token = await personToken(ctx);
       // The EntityPicker returns a ref like resource:default/payments-dev.
       const environment = ctx.input.environment.split('/').pop()!;
       const { name, image, replicas } = ctx.input;
       ctx.logger.info(`Deploying ${name} into environment ${environment}`);
       try {
-        await platform.createSpringService({ environment, name, image, replicas, onBehalfOf });
+        outcome(await api.deployService(token, environment, { name, image, replicas }), 'The service');
       } catch (error) {
-        friendly(error);
+        friendly(error, 'deploy the service');
       }
-      await platform.record(
-        'RequestAccepted',
-        `${person.name} deployed ${name} in env-${environment} from the portal`,
-        environment,
-        onBehalfOf,
-      );
       ctx.output('entityRef', `component:default/${name}.${environment}`);
       ctx.output('url', `http://${name}.env-${environment}.svc.cluster.local`);
     },
   });
 }
 
-export function createCapabilityRequestAction(platform: PlatformClient) {
+export function createCapabilityRequestAction(api: PlatformApiClient) {
   return createTemplateAction({
     id: 'platform:capability:request',
-    description: 'Requests a platform capability (for example a database) through its Golden Path.',
+    description: 'Requests a platform capability (for example a database) through its Golden Path, as the signed-in person.',
     schema: {
       input: {
         capability: z => z.string().describe('Capability kind, for example PostgresDatabase'),
@@ -139,34 +138,22 @@ export function createCapabilityRequestAction(platform: PlatformClient) {
       },
     },
     async handler(ctx) {
-      const person = await requester(ctx);
-      const xrds = await platform.listCapabilityXrds();
-      const capability = xrds.map(summarizeCapability).find(c => c.kind === ctx.input.capability);
-      if (!capability) {
-        throw new Error(`The platform does not offer ${ctx.input.capability}.`);
-      }
-      const environment = ctx.input.environment?.split('/').pop();
-      if (capability.scope === 'Namespaced' && !(environment && NAME.test(environment))) {
-        throw new Error(`${capability.title} lives in an environment: choose one.`);
+      const token = await personToken(ctx);
+      const environment = ctx.input.environment?.split('/').pop() || undefined;
+      if (environment && !NAME.test(environment)) {
+        throw new Error(`'${environment}' is not a valid environment name.`);
       }
       // Empty optional fields mean "use the default".
       const parameters = Object.fromEntries(
         Object.entries(ctx.input.parameters).filter(([, v]) => v !== undefined && v !== ''),
       );
-      const { name } = ctx.input;
-      ctx.logger.info(`Requesting ${capability.kind} ${name}${environment ? ` in env-${environment}` : ''}`);
+      const { name, capability } = ctx.input;
+      ctx.logger.info(`Requesting ${capability} ${name}${environment ? ` in env-${environment}` : ''}`);
       try {
-        await platform.createCapabilityRequest({ capability, name, environment, parameters, onBehalfOf: person.ref });
+        outcome(await api.requestCapability(token, capability, { name, environment, parameters }), capability);
       } catch (error) {
-        friendly(error);
+        friendly(error, `create the ${capability}`);
       }
-      await platform.record(
-        'RequestAccepted',
-        `${person.name} requested ${capability.kind} ${name}${environment ? ` in env-${environment}` : ''} from the portal`,
-        name,
-        person.ref,
-        capability.kind,
-      );
       ctx.output('entityRef', `resource:default/${environment ? `${name}.${environment}` : name}`);
     },
   });
@@ -190,45 +177,54 @@ export function compact(value: unknown): unknown {
   return value;
 }
 
-export function definitionErrors(schema: Record<string, any>, definition: unknown): string[] {
-  const ajv = new Ajv2020({ strict: false, allErrors: true });
-  const validate = ajv.compile(schema);
-  if (validate(definition)) {
-    return [];
-  }
-  return (validate.errors ?? []).map(e => `${e.instancePath || '(root)'} ${e.message}`);
+/**
+ * Creates a repository with a code Golden Path (spring-service, angular-app,
+ * api-mcp-adapter). The platform API renders the skeleton and creates the
+ * repository; the portal only sends what the person filled in, on their behalf.
+ */
+export function createGoldenPathAction(api: PlatformApiClient) {
+  return createTemplateAction({
+    id: 'platform:golden-path:create',
+    description: 'Creates a repository with a code Golden Path of the platform, on behalf of the signed-in person.',
+    schema: {
+      input: {
+        goldenPath: z => z.string().describe('Code Golden Path, for example spring-service'),
+        parameters: z => z.record(z.any()).default({}).describe('Parameters of the Golden Path'),
+      },
+      output: {
+        repositoryUrl: z => z.string(),
+        cloneUrl: z => z.string(),
+        entityRef: z => z.string(),
+      },
+    },
+    async handler(ctx) {
+      const token = await personToken(ctx);
+      // Empty optional fields mean "use the default".
+      const parameters = Object.fromEntries(
+        Object.entries(ctx.input.parameters).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+      );
+      ctx.logger.info(`Asking the platform to create ${parameters.name} with the ${ctx.input.goldenPath} Golden Path`);
+      try {
+        const created = await api.createRepository(token, ctx.input.goldenPath, parameters);
+        ctx.output('repositoryUrl', created.repository);
+        ctx.output('cloneUrl', created.cloneUrl);
+        ctx.output('entityRef', created.catalogEntity);
+      } catch (error) {
+        if (error instanceof PlatformApiError) {
+          throw new Error(`The platform did not create the repository: ${error.message}`);
+        }
+        throw error;
+      }
+    },
+  });
 }
 
-export function pullRequestBody(definition: any, requestedBy: string): string {
-  const { metadata, spec } = definition;
-  const rules = [...spec.guardrails.everyone, ...spec.guardrails.agents];
-  return [
-    `**${metadata.title}** (\`${spec.interface.kind}\`), proposed by ${requestedBy} from the developer portal.`,
-    '',
-    `> ${spec.purpose.problem}`,
-    '',
-    `- ${spec.interface.parameters.length} parameters: ${spec.interface.parameters.map((p: any) => `\`${p.name}\``).join(', ') || 'none'}`,
-    `- ${rules.length} guardrails: ${rules.map((r: any) => `${r.id} (${r.enforcement})`).join(', ')}`,
-    `- ${spec.acceptance.length} acceptance criteria: ${spec.acceptance.map((a: any) => a.id).join(', ')}`,
-    '',
-    '## Next steps',
-    '',
-    '1. **An agent builds it** on this branch with the `build-platform-capability` skill in `platform/ai/agent-tooling/skills/`, using Claude Code, Codex or Gemini CLI:',
-    `   _"Build the capability in this pull request"_. It never changes \`capability.yaml\`; if something is unclear it asks here.`,
-    '2. **CI checks it** against this definition (`platform/capabilities/tools/check.sh`) and writes `TRACEABILITY.md`.',
-    '3. **A person on the platform team validates it** and merges. It becomes available as experimental.',
-  ].join('\n');
-}
-
-export function createCapabilityProposalAction(
-  platform: PlatformClient,
-  schema?: Record<string, any>,
-  git?: GitServer,
-) {
+/** Proposes a new platform capability: the platform validates it and opens the pull request. */
+export function createCapabilityProposalAction(api: PlatformApiClient) {
   return createTemplateAction({
     id: 'platform:capability:propose',
     description:
-      'Opens a pull request in the platform repository with a new capability definition, for an agent to build.',
+      'Proposes a new platform capability definition; the platform opens a pull request for an agent to build.',
     schema: {
       input: {
         definition: z => z.record(z.any()).describe('The CapabilityDefinition, as filled in the form'),
@@ -239,41 +235,100 @@ export function createCapabilityProposalAction(
       },
     },
     async handler(ctx) {
-      const person = await requester(ctx);
-      if (!schema || !git) {
-        throw new Error('The portal has no platform repository configured (platform.capabilities).');
+      const token = await personToken(ctx);
+      const definition = compact(ctx.input.definition);
+      const name = ctx.user?.entity?.spec?.profile?.displayName ?? ctx.user?.ref ?? '';
+      try {
+        const proposed = await api.proposeCapability(token, definition, String(name));
+        ctx.logger.info(`Opened pull request #${proposed.pullRequestNumber}: ${proposed.pullRequestUrl}`);
+        ctx.output('pullRequestUrl', proposed.pullRequestUrl);
+        ctx.output('entityRef', proposed.entityRef);
+      } catch (error) {
+        if (error instanceof PlatformApiError) {
+          throw new Error(`The platform did not accept the proposal: ${error.message}`);
+        }
+        throw error;
       }
-      const definition = compact(ctx.input.definition) as any;
-      const errors = definitionErrors(schema, definition);
-      if (errors.length) {
-        throw new Error(`The definition is not valid:\n- ${errors.join('\n- ')}`);
-      }
-      const name = definition.metadata.name;
-      const content =
-        '# Written by a platform engineer with the "New platform capability" template.\n' +
-        '# An agent builds the capability from it (build-platform-capability skill);\n' +
-        '# a person on the platform team validates the result. Agents never edit it.\n' +
-        YAML.stringify(definition, { lineWidth: 100 });
-      const email = ctx.user?.entity?.spec?.profile
-        ? ((ctx.user.entity.spec.profile as { email?: string }).email ?? 'portal@starterkit.local')
-        : 'portal@starterkit.local';
-      const pr = await git.propose({
-        name,
-        content,
-        title: `New platform capability: ${definition.metadata.title}`,
-        body: pullRequestBody(definition, person.name),
-        author: { name: person.name, email },
-      });
-      ctx.logger.info(`Opened pull request #${pr.number}: ${pr.url}`);
-      await platform.record(
-        'CapabilityProposed',
-        `${person.name} proposed the capability ${name} (pull request #${pr.number})`,
-        name,
-        person.ref,
-        'CapabilityDefinition',
+    },
+  });
+}
+
+const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const entityName = (value: unknown) =>
+  typeof value === 'string' && value.includes(':') ? value.split('/').pop() : value;
+
+/**
+ * Runs a platform agent (API documentation, version upgrade, pull request
+ * review, capability proposals...) on behalf of the signed-in person, and waits for
+ * its result: the pull request or the review is the output of the task.
+ */
+export function createAgentRunAction(api: PlatformApiClient, options = { pollMs: 10_000, maxWaitMs: 25 * 60_000 }) {
+  return createTemplateAction({
+    id: 'platform:agent:run',
+    description: 'Runs a platform agent on a repository of your teams and waits for its pull request or review.',
+    schema: {
+      input: {
+        agent: z => z.string().regex(NAME).describe('Platform agent, for example version-upgrade'),
+        parameters: z => z.record(z.any()).default({}).describe('Parameters of the agent'),
+      },
+      output: {
+        task: z => z.string(),
+        status: z => z.string(),
+        url: z => z.string().optional(),
+        summary: z => z.string().optional(),
+      },
+    },
+    async handler(ctx) {
+      const token = await personToken(ctx);
+      const parameters = Object.fromEntries(
+        Object.entries(ctx.input.parameters)
+          .filter(([, v]) => v !== undefined && v !== null && v !== '')
+          // Pickers return refs (component:default/x): the agent wants the name.
+          // A multiple picker returns a list: the agent takes the names separated by commas.
+          .map(([k, v]) => [k, Array.isArray(v) ? v.map(entityName).join(',') : entityName(v)])
+          .filter(([, v]) => v !== ''),
       );
-      ctx.output('pullRequestUrl', pr.url);
-      ctx.output('entityRef', `resource:default/${name}.pr-${pr.number}`);
+      let task: AgentTask;
+      try {
+        task = await api.runAgent(token, ctx.input.agent, parameters);
+      } catch (error) {
+        friendly(error, `start the ${ctx.input.agent} agent`);
+      }
+      ctx.logger.info(`The ${ctx.input.agent} agent is working on ${task.repository} (task ${task.task}).`);
+      ctx.output('task', task.task);
+      const deadline = Date.now() + options.maxWaitMs;
+      let current: AgentTask = task;
+      while (current.status !== 'succeeded' && current.status !== 'failed' && Date.now() < deadline) {
+        await sleep(options.pollMs);
+        try {
+          // The person's token expires in a few minutes; the follow token lasts the task.
+          current = task.follow
+            ? await api.followAgentTask(task.task, task.follow)
+            : await api.agentTask(token, task.task);
+        } catch (error) {
+          ctx.logger.warn(`Could not read the task yet: ${(error as Error).message}`);
+        }
+      }
+      ctx.output('status', current.status);
+      const result = current.result ?? { status: current.status };
+      if (current.status === 'failed') {
+        throw new Error(`The agent could not finish: ${result.error ?? 'see the task in the AI Platform page'}`);
+      }
+      if (current.status !== 'succeeded') {
+        ctx.logger.info(`Still working; follow it with platformctl agent status ${task.task}.`);
+        return;
+      }
+      const url = result.pullRequest?.url ?? result.review?.url;
+      if (url) ctx.output('url', url);
+      if (result.summary) ctx.output('summary', result.summary);
+      ctx.logger.info(
+        result.output === 'no-changes'
+          ? 'The agent found nothing to change.'
+          : `Done: ${url} (model ${result.usage?.models?.join(', ') || result.model || '?'}, about ${
+              result.usage?.estimatedCostUsd ?? '?'
+            } USD of model tokens).`,
+      );
     },
   });
 }
@@ -285,13 +340,16 @@ export const scaffolderModulePlatform = createBackendModule({
     env.registerInit({
       deps: { scaffolder: scaffolderActionsExtensionPoint, config: coreServices.rootConfig },
       async init({ scaffolder, config }) {
-        const platform = new PlatformClient();
-        const { schema, git } = capabilitySettings(config);
+        const api = new PlatformApiClient(
+          config.getOptionalString('platform.api.url') ?? 'http://platform-api.platform-system.svc:8083',
+        );
         scaffolder.addActions(
-          createEnvironmentAction(platform),
-          createServiceAction(platform),
-          createCapabilityRequestAction(platform),
-          createCapabilityProposalAction(platform, schema, git),
+          createEnvironmentAction(api),
+          createServiceAction(api),
+          createCapabilityRequestAction(api),
+          createGoldenPathAction(api),
+          createCapabilityProposalAction(api),
+          createAgentRunAction(api),
         );
       },
     });

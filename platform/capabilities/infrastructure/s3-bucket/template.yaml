@@ -1,0 +1,39 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: s3-bucket
+  title: S3 bucket
+  description: >-
+    Coming soon. A private S3-compatible bucket for files and exports: encryption, lifecycle rules, team access and a cost estimate per GB.
+  tags: [coming-soon, storage, s3]
+spec:
+  owner: platform-team
+  type: infrastructure
+  parameters:
+    - title: S3 bucket
+      required: [environment, purpose]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example payments-dev.
+        purpose:
+          title: Purpose
+          type: string
+          description: What the bucket is for.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'S3 bucket requested for ${{ parameters.environment }} (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The S3 bucket is not a platform capability yet. Your request
+          has been recorded so the platform team knows it is needed.

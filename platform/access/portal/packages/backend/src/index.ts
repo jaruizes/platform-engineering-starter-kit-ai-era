@@ -11,6 +11,7 @@ import { createBackend } from '@backstage/backend-defaults';
 import {
   catalogModulePlatform,
   scaffolderModulePlatform,
+  techdocsModulePlatform,
 } from '@internal/backstage-plugin-platform-backend';
 
 const backend = createBackend();
@@ -18,9 +19,10 @@ const backend = createBackend();
 backend.add(import('@backstage/plugin-app-backend'));
 backend.add(import('@backstage/plugin-proxy-backend'));
 
-// auth: guest sign-in for the local demo
+// auth: people sign in with the platform identity provider (Keycloak, OIDC),
+// resolved to their catalog user. The same token goes to the platform API.
 backend.add(import('@backstage/plugin-auth-backend'));
-backend.add(import('@backstage/plugin-auth-backend-module-guest-provider'));
+backend.add(import('@backstage/plugin-auth-backend-module-oidc-provider'));
 
 // catalog, including AI resources (skills, rules, MCP servers) and what the
 // Golden Paths created in the cluster
@@ -41,8 +43,11 @@ backend.add(import('@backstage/plugin-scaffolder-backend'));
 backend.add(import('@backstage/plugin-scaffolder-backend-module-gitea'));
 backend.add(scaffolderModulePlatform);
 
-// techdocs: the engineering standards, built when the image is built
+// techdocs: the engineering standards and the capabilities are built when the
+// image is built; the documentation of each repository in the Git server is
+// built by the portal from its mkdocs.yml when someone opens it.
 backend.add(import('@backstage/plugin-techdocs-backend'));
+backend.add(techdocsModulePlatform);
 
 // permissions
 backend.add(import('@backstage/plugin-permission-backend'));

@@ -8,29 +8,102 @@
 app:
   # Browser tab title, and name of the portal in the sign-in page and the
   # home page when they have no title of their own.
-  title: Platform Starter Kit
+  title: Paradigma Developer Platform
   branding:
     # Files of this folder. Remove a line to show the Backstage one.
-    logo: logo.svg          # sidebar open: wide logo, about 4:1
-    logoIcon: logo-icon.svg # sidebar closed: square icon
-    favicon: logo-icon.svg  # browser tab: .ico, .png or .svg
+    logo: logo.svg                   # sidebar open and sign-in: wide logo, about 4:1
+    logoIcon: logo-icon.svg          # sidebar closed: square icon
+    logoOnDark: logo-white.svg       # the same logos for the dark theme
+    logoIconOnDark: logo-icon-white.svg
+    favicon: logo-icon.svg           # browser tab: .ico, .png or .svg
+    # The colors and the font of the portal (light and dark themes) and of the
+    # Keycloak sign-in window.
+    theme:
+      primary: '#FF4745'   # buttons, links, selected item (Pantone 178 C)
+      dark: '#181F2C'      # text, titles and dark parts (Pantone 296 C)
+      # The first font is the brand one. Graphik has a commercial license:
+      # put its webfonts in this folder and uncomment the fonts below. Until
+      # then (or on computers without it) the next font of the list is used.
+      fontFamily: 'Graphik, "Helvetica Neue", Helvetica, Arial, sans-serif'
+      # fonts:
+      #   - { family: Graphik, weight: 400, file: Graphik-Regular-Web.woff2 } # text
+      #   - { family: Graphik, weight: 500, file: Graphik-Medium-Web.woff2 }  # titles
+    # The page before signing in: an illustration on the left, the logo, a
+    # greeting and a button on the right. The Keycloak window that opens next
+    # uses the same logo, colors and greeting.
     signIn:
-      title: Platform Starter Kit
+      illustration: sign-in-illustration.svg
+      title: ¡Hola de nuevo!
+      message: Entra en el portal de la plataforma con tu cuenta corporativa.
+      button: Acceder
+      # Labels of the Keycloak window.
+      username: Usuario
+      password: Contraseña
+      footnote: 'Demo: las personas de ejemplo están en demo/users-and-teams.md.'
+    # Header of the Self Service page (the list of templates): what people
+    # can request; the person's teams and roles are shown under it.
+    selfService:
+      title: Self Service
+      subtitle: Everything you can request from the platform with your teams and role. What goes beyond your guardrails is sent to an approver.
+    # The Docs page, in two parts. "platform" is what applies to every team
+    # (engineering standards, platform capabilities, guides); "services" is
+    # the documentation each repository keeps about itself. An entity is
+    # cross-cutting when its kind, its spec.type or one of its tags is listed.
+    docs:
+      platform:
+        title: Platform and standards
+        subtitle: What applies to every team. Services link to these pages instead of copying them.
+        kinds: [Resource, System, Domain]
+        types: [documentation]
+        tags: [cross-cutting]
+      services:
+        title: Service documentation
+        subtitle: Each repository documents itself. The Component Doc Writer writes it for repositories that have none.
+    # The home page. Every text is optional: what is left out keeps the
+    # default of the portal (in English).
     home:
-      title: Platform Starter Kit
-      subtitle: What this portal offers to people and to AI agents
-      # Markdown.
-      content: |
-        The same Golden Paths for developers and AI agents, inside the same guardrails.
-
-        - **Create** an [ephemeral environment](/create/templates/default/ephemeral-environment)
-          or deploy a [new service](/create/templates/default/new-service).
-        - **AI Platform**: approve what agents cannot do alone, and follow the
-          AI-era metrics in the [AI Platform](/ai-platform) page.
-        - **Agents** read context from this portal through MCP and act through the
-          platform MCP server. Both are in the [APIs](/api-docs) page.
-        - **Rules and skills** for agents are in the catalog as AI resources.
+      # Small text above the greeting of the person signed in.
+      title: Paradigma Developer Platform
+      # Line under the greeting. Leave it out to show a summary of the
+      # person's teams: active environments, their cost and requests waiting
+      # for their decision.
+      # subtitle: Everything your teams need to build, test and run software.
+      # Status line, shown while the platform answers.
+      status: All systems operational
+      # Title and line of each section of the page.
+      sections:
+        quickActions:
+          title: Quick actions
+          subtitle: What your teams request most.
+        decisions:
+          title: Waiting for your decision
+          subtitle: Requests of your teams that need an approver.
+          empty: Nothing waiting for your decision.
+        activity:
+          title: Live activity
+          subtitle: Latest requests to the platform, by people and agents.
+          empty: No activity yet.
+        connectAgent:
+          title: Connect your agent
+          subtitle: Use the platform from Claude Code, Gemini CLI or Codex with your own account.
+        environments:
+          title: Your environments
+          subtitle: With their budget and expiry date.
+          empty: No environments running.
+        costs:
+          title: Cost per team
+          subtitle: Estimated, EUR per day.
+      # The cards of "Quick actions", in this order. Each one opens a Self
+      # Service template by its name. Icons: cloud, code, web, extension,
+      # database, gavel, policy.
+      quickActions:
+        - { icon: cloud, title: Ephemeral environment, text: 'Sized, with a budget and an expiry date, ready in seconds.', template: ephemeral-environment }
+        - { icon: code, title: Spring service, text: 'A backend that follows the engineering standards from the first commit.', template: spring-service }
+        - { icon: web, title: Angular app, text: 'A frontend that calls a Spring backend, deployed to an environment.', template: angular-app }
+        - { icon: extension, title: API as MCP, text: 'Make a business API usable from any AI assistant.', template: api-mcp-adapter }
+        - { icon: database, title: PostgreSQL database, text: 'A database in one of your environments, with its cost per day.', template: request-postgres-database }
+        - { icon: gavel, title: New capability, text: 'Platform team: describe it, an agent builds it, a person validates it.', template: new-platform-capability }
 
 # Shown in the catalog and the settings page.
 organization:
-  name: Platform Starter Kit
+  name: Paradigma

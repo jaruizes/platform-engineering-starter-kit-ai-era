@@ -4,6 +4,7 @@ import {
 } from '@backstage/frontend-plugin-api';
 import { EntityCardBlueprint } from '@backstage/plugin-catalog-react/alpha';
 import SmartToyIcon from '@material-ui/icons/Memory';
+import { platformIdentityApi, platformIdentityDecorator } from './identity';
 import { rootRouteRef } from './routes';
 
 /** AI-era platform view: agent approvals, metrics and activity. */
@@ -35,9 +36,26 @@ export const serviceQualityCard = EntityCardBlueprint.make({
   },
 });
 
+/** SBOM and known vulnerabilities of the service, from its pipeline's supply chain gate. */
+export const serviceSupplyChainCard = EntityCardBlueprint.make({
+  name: 'service-supply-chain',
+  params: {
+    filter: { kind: 'Component', 'spec.type': 'service' },
+    loader: () =>
+      import('./components/ServiceSupplyChainCard').then(m => <m.ServiceSupplyChainCard />),
+  },
+});
+
 export const platformPlugin = createFrontendPlugin({
   pluginId: 'platform',
-  extensions: [aiPlatformPage, platformRequestCard, serviceQualityCard],
+  extensions: [
+    platformIdentityApi,
+    platformIdentityDecorator,
+    aiPlatformPage,
+    platformRequestCard,
+    serviceQualityCard,
+    serviceSupplyChainCard,
+  ],
   routes: {
     root: rootRouteRef,
   },

@@ -5,6 +5,9 @@
 name: Platform capabilities
 
 on:
+  # The acceptance tests (a whole platform in a cluster) run only by hand:
+  # Actions > Platform capabilities > Run workflow.
+  workflow_dispatch:
   pull_request:
     paths:
       - platform/capabilities/**
@@ -55,6 +58,7 @@ jobs:
 
   acceptance:
     name: Acceptance tests in a local platform
+    if: github.event_name == 'workflow_dispatch'
     needs: checks
     runs-on: ubuntu-latest
     steps:

@@ -18,7 +18,7 @@ The MCP is not a database client, does not generate SQL, and is not public.
 Replace the sample `operations.json` (which exposes only `/api/health`) with
 explicitly approved read-only GET paths from your backend API contract.
 **For Retail Sales Insights**, use the matching `retail-operations.json` from
-`examples/scenarios/example/data/` in the Starter Kit.
+`demo/data/` in the Starter Kit.
 
 The four Retail operations are: `sales_summary`, `top_products`,
 `sales_by_category`, `compare_sales_periods`.

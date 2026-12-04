@@ -56,14 +56,23 @@ RUN mkdir -p /capability-sites && for mk in /capabilities/infrastructure/*/mkdoc
       (cd "$(dirname "$mk")" && mkdocs build --quiet --site-dir "/capability-sites/$name") || exit 1; \
       python3 -c "import json,sys,time; p=sys.argv[1]; m=json.load(open(p)); m['build_timestamp']=int(time.time()*1000); json.dump(m,open(p,'w'))" "/capability-sites/$name/techdocs_metadata.json"; \
     done
+RUN mkdir -p /capability-templates && cd /capabilities \
+    && find . -name template.yaml -not -path './golden-paths/*' -not -path '*/skeleton/*' \
+       -exec cp --parents {} /capability-templates/ \;
 
 # Stage 5: the runtime image.
 FROM node:24-trixie-slim
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && \
-    apt-get install -y --no-install-recommends python3 g++ build-essential libsqlite3-dev
+    apt-get install -y --no-install-recommends python3 python3-venv g++ build-essential libsqlite3-dev
 ENV PYTHON=/usr/bin/python3
+# MkDocs, to build the documentation of the repositories (techdocs in
+# app-config.yaml), the same version as the engineering standards.
+COPY --from=standards requirements.txt /tmp/techdocs-requirements.txt
+RUN python3 -m venv /opt/mkdocs \
+    && /opt/mkdocs/bin/pip install --no-cache-dir -r /tmp/techdocs-requirements.txt
+ENV PATH=/opt/mkdocs/bin:$PATH
 USER node
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.yarn ./.yarn
@@ -83,6 +92,9 @@ COPY --from=standards --chown=node:node catalog-info.yaml architectures.yaml ./s
 COPY --from=techdocs --chown=node:node /site ./techdocs/default/component/engineering-standards
 COPY --from=capabilities --chown=node:node schema ./capabilities/schema
 COPY --from=capability-docs --chown=node:node /capability-sites ./techdocs/default/resource
+# The Self Service form of each capability (template.yaml in its folder), but
+# the Golden Paths', which come with their skeleton above.
+COPY --from=capability-docs --chown=node:node /capability-templates ./capabilities/templates
 # The branding goes last: its configuration is merged over app-config.yaml and
 # its images are served by the portal under /branding.
 COPY --from=branding --chown=node:node . ./branding/

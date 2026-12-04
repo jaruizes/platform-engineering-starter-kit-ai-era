@@ -1,0 +1,12 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: legacy-orders-service
+  description: Orders of the online shop. Spring Boot 2.7 on Java 11, waiting for an upgrade.
+  annotations:
+    platform.starterkit.dev/sample: "true"
+  tags: [java, spring-boot, legacy]
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/checkout

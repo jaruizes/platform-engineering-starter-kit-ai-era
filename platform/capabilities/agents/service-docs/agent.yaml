@@ -1,0 +1,45 @@
+# A platform agent: see ../README.md.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PlatformAgent
+metadata:
+  name: service-docs
+  title: Component Doc Writer
+  description: >-
+    Writes the documentation of a repository from its code, so the service
+    has its own pages in the developer portal: what it does, its
+    architecture, configuration, how to run and operate it, and its
+    dependencies. It links to the engineering standards the service follows
+    instead of copying them. Its result is a pull request.
+spec:
+  stage: experimental
+  owner: platform-team
+  output: pull-request
+  parameters:
+    repository:
+      description: Repository of the platform organization to document, for example notifications-service.
+      required: true
+      type: repository
+    audience:
+      description: Who reads the documentation, in plain words.
+      default: Developers who join the team and the people on call for the service.
+  permissions:
+    write: true
+    # Documentation only: never the code, the build, the pipeline or the API
+    # contracts (those are the API Doc Writer's).
+    protectedPaths: [".platform/**", ".gitea/**", ".github/**", "src/main/**", "src/test/**", "pom.xml", "build.gradle", "Dockerfile", "docs/api/**"]
+    maxChangedFiles: 12
+  model:
+    effort: high
+    maxTurns: 60
+  guardrails:
+    - id: GR-1
+      rule: Never pushes to the default branch; every change goes in a new branch and a pull request.
+    - id: GR-2
+      rule: Only writes documentation and catalog files; the code, the build, the pipeline and the API contracts are read-only for it.
+    - id: GR-3
+      rule: Documents only what the repository shows; anything it infers is marked as such for the reviewer.
+    - id: GR-4
+      rule: Links to the engineering standards instead of copying them, so cross-cutting rules have a single source.
+    - id: GR-5
+      rule: Only reads and writes files of the repository it was asked for; it has no shell, network or cluster access.
+  costNote: A few minutes and about 0.3 to 1 EUR of model tokens per repository.

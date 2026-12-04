@@ -66,11 +66,11 @@ The portal (Backstage) is no longer only for people. It is where humans and agen
 | | Humans | AI agents |
 |---|---|---|
 | **Context** | Catalog: who owns what, which environments exist, who asked for them (human or agent), who approved them, what they cost, live Kubernetes status | The same catalog, live status, search and team usage, as MCP tools ([Backstage MCP actions](https://backstage.io/docs/ai/mcp-actions)), read-only |
-| **Action** | Software Templates on top of the Golden Paths | The platform MCP server, with the agent identity, so the agent guardrails apply |
+| **Action** | Software Templates, `platformctl` or the platform API, on top of the Golden Paths | The platform MCP server, signed in with Keycloak for a person: the agent has that person's teams and the agent guardrails apply |
 | **Rules** | Guardrails as code (Kyverno) | The same guardrails, plus a catalog of AI resources: the rules agents follow, the skills that teach them to use the platform, and the MCP servers they can use |
 | **Decisions** | Approve or reject what agents cannot do alone, signed in with their own identity | Never: agents cannot approve their own requests |
 
-Every request is stamped with an identity the requester cannot forge: the agent identity (platform MCP server), the portal acting on behalf of a signed-in person, or the console recording who approved what.
+Every request is stamped with an identity the requester cannot forge, taken from a Keycloak token: which agent, on behalf of which person, and their teams. The platform API authorizes it first (team scope on reads and writes, approver role and four eyes for approvals) and Kyverno checks it again. People sign in to the portal with the same Keycloak, and the portal sends their token to the platform API: no channel decides on its own.
 
 ### Engineering standards, for humans and agents
 
@@ -79,7 +79,7 @@ Most organizations have documents that say how a service must be built: architec
 | | Humans | AI agents |
 |---|---|---|
 | **Read** | TechDocs in the portal (*Engineering standards*), one section per architecture and version | `platform.get-standards-for-entity` (which architecture and version a service follows, and what to read), `platform.get-engineering-standard` and `platform.search-engineering-standards` (filtered by architecture) in the portal MCP server, and an `AiResource` per architecture in the catalog |
-| **Create** | The **Spring service** and **Angular application** templates: repositories that follow their architecture standards from the first commit | `create_service` and `create_angular_app` in the platform MCP server run the same templates; the [spring-service](platform/ai/agent-tooling/skills/spring-service/SKILL.md) and [angular-app](platform/ai/agent-tooling/skills/angular-app/SKILL.md) skills explain their paths |
+| **Self Service** | The **Spring service** and **Angular application** templates: repositories that follow their architecture standards from the first commit | `create_service` and `create_angular_app` in the platform MCP server run the same templates; the [spring-service](platform/ai/agent-tooling/skills/spring-service/SKILL.md) and [angular-app](platform/ai/agent-tooling/skills/angular-app/SKILL.md) skills explain their paths |
 | **Change** | The repository's README | The repository's `AGENTS.md` (and `CLAUDE.md`), with the essentials and links to the full documents |
 | **Check** | `./mvnw verify` for Spring, `npm test && npm run build` for Angular | The same project checks run in CI before the image is published and GitOps is updated |
 
@@ -93,7 +93,7 @@ Several architectures coexist, as in any organization with some history: **backe
 
 New capabilities (a database, a cache, a queue) are not hand-written by the platform team any more. A person describes **what** the platform needs in a capability definition, an agent builds it, CI proves it does what the definition says, and a person validates it ([`platform/capabilities/`](platform/capabilities)):
 
-1. **Define.** In the portal, *Create → New platform capability* is a form built from the [definition schema](platform/capabilities/schema/capability-definition.schema.json): purpose, interface, guardrails (`GR-n`, for everyone or only for agents), cost and acceptance criteria (`AC-n`, as a person, as an agent or both). It opens a pull request in the platform repository with `platform/capabilities/infrastructure/<name>/capability.yaml`, and the proposal appears in the catalog.
+1. **Define.** In the portal, *Self Service → New platform capability* is a form built from the [definition schema](platform/capabilities/schema/capability-definition.schema.json): purpose, interface, guardrails (`GR-n`, for everyone or only for agents), cost and acceptance criteria (`AC-n`, as a person, as an agent or both). It opens a pull request in the platform repository with `platform/capabilities/infrastructure/<name>/capability.yaml`, and the proposal appears in the catalog.
 2. **Build.** An agent, with the [build-platform-capability skill](platform/ai/agent-tooling/skills/build-platform-capability/SKILL.md), generates everything from that file: Crossplane XRD and composition, Kyverno policies with their tests, an acceptance test per criterion, examples, docs and a skill for agents that will use it. It never changes the definition; when something is unclear, it asks in the pull request.
 3. **Check.** `make capability NAME=<name>` (and CI) validates the definition and the generated files, renders the examples, runs the policy tests and runs the acceptance tests in the local platform, as a person and as an agent. It writes `TRACEABILITY.md`: each criterion and guardrail, the test that proves it and its result.
 4. **Validate.** A person on the platform team reviews the traceability matrix and merges. The capability appears on its own in the portal (catalog entry, docs and request form) and in the platform MCP server (`request_capability`), with its guardrails enforced for both.
@@ -134,6 +134,8 @@ The kit is opinionated so it works out of the box, and modular so each piece can
 | **Database** | A PostgreSQL database (in-cluster locally, Amazon RDS on AWS) with credentials delivered as secrets. The first [platform capability](platform/capabilities/infrastructure/postgres-database) built by an agent from its definition | Portal · CLI · MCP |
 | **Agent-ready repository** | A repository prepared to work with coding agents: `AGENTS.md`, MCP configuration and verification checks in CI | Portal · CLI |
 | **LLM-powered service** | A service that consumes models through the AI gateway, with basic evaluation in CI | Portal · CLI |
+| **Supply chain** | Every pipeline builds the SBOM of the service (CycloneDX), scans it for known vulnerabilities (Trivy) and blocks critical ones with a fix; the evidence of each commit answers "what is this service made of" and "which services use this library" ([supply chain gate](platform/capabilities/quality/supply-chain)) | Portal · CLI · MCP |
+| **Platform agents** | Agents the platform runs on a team's repository, with their own identity and guardrails: [version upgrade, API documentation, vulnerability remediation and pull request review](platform/capabilities/agents), each ending in a pull request or a review that a person decides on. Sample repositories to try them on are published in the Git server | Portal · CLI · MCP |
 
 Optional modules (Kafka, Redis, Vault…) can be enabled on top.
 
@@ -156,7 +158,7 @@ The demo shows a platform working as an engineering control plane, in three acts
 
 *Autonomy for agents, control for the organization.*
 
-The full script, with what to say in each act, is in [examples/scenarios/README.md](examples/scenarios/README.md).
+The full script, with what to say in each act, is in [demo/guides/platform-tour.md](demo/guides/platform-tour.md); everything the demo uses (guides, specs, data, sample repositories, users) is in [`demo/`](demo/README.md).
 
 ---
 
@@ -194,8 +196,9 @@ The repository is organized by logical platform architecture. See [architecture 
 
 ```text
 platform/
-  access/                     # Backstage portal, MCP services
+  access/                     # Channels (Backstage portal, MCP servers, platformctl CLI) and identity (Keycloak)
   capabilities/
+    api/                      # Platform API: every capability, authenticated and authorized
     golden-paths/             # Spring and Angular templates
     infrastructure/           # Ephemeral environments, PostgreSQL
     delivery/                 # Gitea / Argo CD
@@ -206,7 +209,7 @@ platform/
   integrations/crossplane/    # Crossplane control plane
 
 deploy/                       # Local / AWS / shared installer
-examples/scenarios/           # Demos and acceptance flows
+demo/                         # Everything to show: guides, specs, data, sample repositories, users
 ```
 
 The knowledge layer currently contains versioned standards; RAG, GraphRAG and ontologies remain roadmap capabilities. Agent runtime, model gateway, observability and FinOps are similarly roadmap where not implemented.
@@ -216,17 +219,17 @@ The knowledge layer currently contains versioned standards; RAG, GraphRAG and on
 This example separates **WHAT** (product requirements and acceptance criteria) from
 **HOW** (platform discovery, agent tooling and demonstrator operations).
 
-- [Spec 01 — Sales dashboard and business API](examples/scenarios/example/specs/retail-sales-insights-01-app.md):
+- [Spec 01 — Sales dashboard and business API](demo/specs/retail-sales-insights-01-app.md):
   what to build, business rules and measurable **visual design** requirements
   (KPI cards, professional typography, responsive layouts, empty/error states).
-- [Spec 02 — Conversational access, Zero-UI](examples/scenarios/example/specs/retail-sales-insights-02-zero-ui.md):
+- [Spec 02 — Conversational access, Zero-UI](demo/specs/retail-sales-insights-02-zero-ui.md):
   what the existing service must enable through natural-language queries, without
   prescribing MCP tools, Python or deployment steps.
-- [Demo entry point](examples/scenarios/example/demo/README.md) and
-  [presenter's technical runbook](examples/scenarios/example/demo/execution-guide.md):
+- [Demo entry point](demo/guides/retail-sales-insights.md) and
+  [presenter's technical runbook](demo/guides/retail-sales-insights-runbook.md):
   where the platform-specific instructions, MCP tool names and port-forward
   verification commands live. **Do not pass the runbook as the functional spec.**
-- [Deterministic SQL/CSV data + expected metrics](examples/scenarios/example/data/README.md)
+- [Deterministic SQL/CSV data + expected metrics](demo/data/README.md)
   and [API-to-MCP Golden Path](platform/capabilities/golden-paths/api-mcp-adapter/README.md).
 
 The agent should discover and consume the platform through its connected MCP,
@@ -241,7 +244,7 @@ their **own** `kubectl -n env-retail-demo port-forward svc/retail-sales-mcp
 `claude mcp add --scope user --transport http retail-sales
 http://127.0.0.1:18081/mcp`. An attendee on another computer needs their
 own Kubernetes/AWS identity and access to the cluster API (not the presenter's
-localhost). Read the [presenter's runbook](examples/scenarios/example/demo/execution-guide.md)
+localhost). Read the [presenter's runbook](demo/guides/retail-sales-insights-runbook.md)
 and [Golden Path guide](platform/capabilities/golden-paths/api-mcp-adapter/README.md)
 before the demo.
 
@@ -271,19 +274,23 @@ make down            # remove everything
 | What | Where |
 |---|---|
 | Developer portal (Backstage) | <http://localhost:7007> |
-| Platform console (dashboard and approvals) | <http://localhost:8080> |
-| Platform MCP server, for agents (actions) | `http://localhost:8081/mcp` |
+| Platform console (dashboard, read-only) | <http://localhost:8080> |
+| Platform MCP server, for agents (actions, OAuth sign-in) | `http://localhost:8081/mcp` |
+| Platform API, for the portal, the MCP server and [`platformctl`](platform/access/cli/README.md) | `http://localhost:8083` (Keycloak tokens: `platformctl.py login`) |
+| Identity (Keycloak): people, teams and agents | <http://localhost:8180> (ten sample people in four teams, password `demo`, `make info` lists them: [users and teams](demo/users-and-teams.md); [details](platform/access/identity/README.md)) |
 | Portal MCP server, for agents (context, read-only) | `http://localhost:7007/api/mcp-actions/v1/context` |
-| Git server with the repositories the portal creates | <http://localhost:3000> (to sign in as `platform-admin`: `kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.password}' \| base64 -d`) |
+| Git server with the repositories the Golden Paths create | <http://localhost:3000> (to sign in as `platform-admin`: `kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.password}' \| base64 -d`) |
 | Metrics in Prometheus format | <http://localhost:8080/metrics> |
 
-To connect a real agent, see [Claude Code, Codex and Gemini CLI setup](platform/ai/agent-tooling/README.md). Claude Code it reads [`.mcp.json`](.mcp.json) (the `platform` and `portal` servers) and the skills in [`platform/ai/agent-tooling/skills/`](platform/ai/agent-tooling/skills). Then follow [the demo script](examples/scenarios/README.md).
+To connect a real agent, see [Claude Code, Codex and Gemini CLI setup](platform/ai/agent-tooling/README.md). Claude Code it reads [`.mcp.json`](.mcp.json) (the `platform` and `portal` servers) and the skills in [`platform/ai/agent-tooling/skills/`](platform/ai/agent-tooling/skills). Then follow [the demo script](demo/README.md).
 
-`PORTAL=false make up` skips the portal and the Git server if you only need the MCP server and the console.
+`PORTAL=false make up` skips the portal (zero UI). Every capability keeps working through the MCP server and `platformctl`: the Golden Paths and capability proposals belong to the platform API, not to the portal.
 
 To show the portal with the logo, title and texts of your company or a client, copy [`platform/access/portal/branding/`](platform/access/portal/branding), change it and run `BRANDING_DIR=<that folder> make up`. No code changes, and only the last layer of the portal image is rebuilt.
 
-> **Local demo only.** On a laptop the platform MCP server has no authentication (on AWS it requires a token), the portal signs everyone in as a guest (mapped to the sample user Ana), and agents reach the portal MCP server with a fixed token. All of this is fine on a laptop and is replaced by real identity (Keycloak, and OAuth for MCP clients) in the *Optimize* milestone.
+**Agents and people with identity.** People sign in to the portal and `platformctl` with Keycloak; agents sign in with Keycloak (OAuth) on behalf of a person. The platform API authorizes every operation, read or write, with that person's teams, and approvals with the approver role and four eyes; Kyverno checks it again for what reaches Kubernetes. See [identity and access](docs/identity-and-access.md).
+
+> **Local demo only.** The sample people have the password `demo`, Keycloak runs in development mode (no sessions survive a restart), and agents reach the portal MCP server with a fixed token.
 
 ### Run it on AWS
 
@@ -318,12 +325,14 @@ Only your public IP can reach it. See [deploy/aws](deploy/aws/README.md) for the
 - [x] **Platform capabilities:** a definition schema, a portal form that proposes them as pull requests, an agent skill that builds them, checks with a traceability matrix, and a PostgreSQL database as the first one
 - [x] **Delivery:** a pipeline per service (Gitea Actions, Jib) and GitOps with Argo CD, so an agent can implement a spec, deploy it and call it
 - [x] **Software quality & governance:** versioned Spring v2 quality profile, blocking JUnit/ArchUnit/JaCoCo/SonarQube gates before image publication and GitOps, commit-linked findings, read-only MCP status, Backstage service card and shared agent skill. SonarQube is installed and started by `make up` and `make aws-up`.
-- [x] **Quality-gated Spring service demo:** product spec, Golden Path implementation flow, ephemeral delivery and black-box E2E checks: [`examples/scenarios/quality-gated-spring/`](examples/scenarios/quality-gated-spring/).
+- [x] **Quality-gated Spring service demo:** product spec, Golden Path implementation flow, ephemeral delivery and black-box E2E checks: [`demo/guides/quality-gated-spring.md`](demo/guides/quality-gated-spring.md).
 - [x] **Zero-UI API-to-MCP Golden Path:** portal template and platform MCP tool, read-only allowlisted adapter skeleton and contract tests; two retail specs and repeatable synthetic SQL/CSV fixture. Demo app is generated by executing the specs.
+- [x] **Supply chain:** SBOM (CycloneDX) and vulnerability scan (Trivy) in the pipeline, with a deterministic gate and commit-linked evidence; per-service status and "who uses this library" in the platform API, MCP, CLI and portal
+- [x] **Platform agents:** version upgrade, API documentation, vulnerability remediation and pull request review (with an OWASP Top 10 security mode) agents run by the platform (one Job per task, own Git accounts, no cluster access), requested from the portal, `platformctl` or MCP; sample repositories in the Git server. Test and DevOps agents, AI gateway and knowledge base shown as coming soon
 - [ ] **GitOps:** Argo CD for the platform itself
 - [ ] **Assess:** pulse check, DevEx survey and baseline scripts
 - [ ] **AWS:** the platform on EKS with OpenTofu (done); next, login with Keycloak, and RDS and EKS compositions
-- [ ] **Optimize:** agent identities, AI gateway, agent-ready and LLM-powered service Golden Paths, AI metrics dashboard
+- [ ] **Optimize:** agent identities (done: Keycloak, OAuth for MCP clients, team scope; people in the portal pending), AI gateway, agent-ready and LLM-powered service Golden Paths, AI metrics dashboard
 - [ ] **Run:** tests for compositions and policies, automated upgrades, SLOs, runbooks and playbook
 - [ ] Other clouds as overlays
 

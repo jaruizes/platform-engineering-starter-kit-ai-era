@@ -1,0 +1,54 @@
+# The Self Service form of this platform agent (version-upgrade): the portal sends it
+# to the platform API, which checks who asks and runs the agent.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-version-upgrade
+  title: Component Version Upgrader
+  description: >-
+    Brings a repository up to date: Java, Spring Boot and libraries, with the
+    code changes they need (javax to jakarta, removed APIs). It opens a pull
+    request that the pipeline builds and a person reviews.
+  tags: [ai-agent, java, upgrade]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: Version upgrade
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          description: A service of your teams, for example legacy-orders-service.
+          type: string
+          ui:field: EntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+              spec.type: service
+        target:
+          title: Upgrade to
+          description: Empty for the current versions of the engineering standards (Java 21, Spring Boot 3.5).
+          type: string
+  steps:
+    - id: run
+      name: The Component Version Upgrader works on the repository (a few minutes)
+      action: platform:agent:run
+      input:
+        agent: version-upgrade
+        parameters:
+          repository: ${{ parameters.repository }}
+          target: ${{ parameters.target }}
+  output:
+    links:
+      - title: Pull request
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: What the agent did
+        content: ${{ steps.run.output.summary }}
+      - title: Next steps
+        content: >-
+          The pipeline builds the pull request. Ask the pull request review
+          agent for a review, then a person of the team merges it.

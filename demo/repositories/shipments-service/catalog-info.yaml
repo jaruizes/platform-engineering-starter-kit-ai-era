@@ -1,0 +1,16 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shipments-service
+  description: Shipments of paid orders, with a REST API and Kafka events.
+  annotations:
+    platform.starterkit.dev/sample: "true"
+  tags: [java, spring-boot, kafka]
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/checkout
+  # What it needs to work (it ships the orders that are paid): the portal draws it and the
+  # platform assistant answers "what breaks if ... fails" with it.
+  dependsOn:
+    - component:default/legacy-orders-service

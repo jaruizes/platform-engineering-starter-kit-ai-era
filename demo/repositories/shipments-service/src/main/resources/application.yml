@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: shipments-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      auto-offset-reset: earliest
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.value.default.type: com.acme.shipments.events.OrderPaidListener$OrderPaid
+        spring.json.use.type.headers: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+shipments:
+  topics:
+    shipment-created: shipments.shipment-created.v1
+    shipment-status-changed: shipments.shipment-status-changed.v1
+    order-paid: orders.order-paid.v1

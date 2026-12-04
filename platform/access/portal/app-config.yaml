@@ -6,21 +6,30 @@ app:
   baseUrl: http://localhost:7007
   packages: all
   extensions:
-    - page:catalog:
-        config:
-          path: /
-    # The welcome card, with the texts of branding/branding.yaml.
+    # After signing in people land on the home page; the catalog is at /catalog.
     - page:home:
         config:
-          defaultConfig:
-            - component: GettingStarted
-              column: 0
-              row: 0
-              width: 8
-              height: 4
-              movable: true
-              deletable: false
-              resizable: true
+          path: /
+    # The scaffolder is the portal's Self Service: everything a person can
+    # request, grouped by what it is. Its header: app.branding.selfService.
+    - page:scaffolder:
+        config:
+          title: Self Service
+    - sub-page:scaffolder/templates:
+        config:
+          # The categories of Self Service, by the spec.type of each template.
+          # Cards tagged coming-soon (not built yet) stand out in their category.
+          groups:
+            - title: Infrastructure
+              filter: { spec.type: infrastructure }
+            - title: Platform capability
+              filter: { spec.type: platform-capability }
+            - title: Platform agents
+              filter: { spec.type: ai-agent }
+            - title: AI for your applications
+              filter: { spec.type: ai-capability }
+            - title: Applications and services
+              filter: { spec.type: { $in: [service, website] } }
 
 organization:
   name: Platform Starter Kit
@@ -55,16 +64,6 @@ backend:
           - plugin: kubernetes
           - plugin: search
           - plugin: platform
-      # The platform MCP server runs the Spring service template for agents
-      # (create_service). It can only reach the scaffolder and the catalog,
-      # which the scaffolder needs to read the template and register the service.
-      - type: static
-        options:
-          token: ${PLATFORM_MCP_TOKEN}
-          subject: platform-mcp
-        accessRestrictions:
-          - plugin: scaffolder
-          - plugin: catalog
   # Plugins whose actions become MCP tools. The scaffolder is left out on
   # purpose: agents act through the platform MCP server, with their own
   # identity, so the agent guardrails always apply.
@@ -107,10 +106,29 @@ mcpActions:
 
 auth:
   environment: development
+  # The OIDC sign-in keeps its state (nonce, PKCE) in a server-side session
+  # between the redirect to Keycloak and the callback; without a session
+  # secret it fails with "authentication requires session support".
+  session:
+    secret: ${AUTH_SESSION_SECRET}
   providers:
-    guest:
-      userEntityRef: user:default/ana
-      dangerouslyAllowOutsideDevelopment: true
+    # People sign in with the platform identity provider: Keycloak, realm
+    # "platform" (in a customer, Keycloak brokers the corporate one). The
+    # sign-in is resolved to the catalog user with the same name (ana@... ->
+    # user:default/ana); catalog/org.yaml and the realm come from the same
+    # platform/access/identity/organization.yaml. The portal sends the
+    # person's access token to the platform API, which decides.
+    oidc:
+      development:
+        # Inside the cluster. Keycloak still issues tokens for, and sends the
+        # browser to, its public address (KC_HOSTNAME).
+        metadataUrl: http://keycloak.platform-system.svc:8180/realms/platform/.well-known/openid-configuration
+        clientId: portal
+        clientSecret: ${AUTH_OIDC_CLIENT_SECRET}
+        prompt: auto
+        signIn:
+          resolvers:
+            - resolver: emailLocalPartMatchingUserEntityName
 
 integrations:
   # The local Git server. The portal pod reaches it at localhost:3000 through
@@ -128,8 +146,14 @@ scaffolder:
   defaultCommitMessage: Create the service from the Spring service template
 
 techdocs:
-  # The engineering standards are built into the image (see the Dockerfile).
-  builder: external
+  # The engineering standards and the capabilities are built into the image
+  # (see the Dockerfile) and only served. The documentation of the
+  # repositories in the Git server (mkdocs.yml, docs/ and the annotation
+  # backstage.io/techdocs-ref) is built by the portal with the MkDocs of its
+  # image; plugins/platform-backend/src/techdocs.ts decides which is which.
+  builder: local
+  generator:
+    runIn: local
   publisher:
     type: local
     local:
@@ -151,6 +175,13 @@ catalog:
           timeout: { minutes: 1 }
   rules:
     - allow: [Component, System, API, Resource, Location, Group, User, Template, AiResource]
+  # The file targets are paths inside the portal image (WORKDIR /app), where
+  # the Dockerfile copies them from the rest of the repository:
+  #   ./catalog/...        platform/access/portal/catalog/
+  #   ./capabilities/templates/<path>/template.yaml
+  #                        platform/capabilities/<path>/template.yaml (build context capabilities)
+  #   ./golden-paths/<gp>/ platform/capabilities/golden-paths/<gp>/ (build context <gp>)
+  #   ./standards/         platform/cognitive/knowledge/standards/ (build context standards)
   locations:
     - type: file
       target: ./catalog/org.yaml
@@ -160,10 +191,13 @@ catalog:
       target: ./catalog/ai.yaml
     - type: file
       target: ./catalog/services.yaml
+    # The Self Service form of every capability, kept in its folder of
+    # platform/capabilities: infrastructure (environments and what is coming
+    # soon), platform agents and AI for applications. The forms of the
+    # infrastructure capabilities built from a definition come from the
+    # cluster (plugins/platform-backend).
     - type: file
-      target: ./catalog/templates/environment/template.yaml
-    - type: file
-      target: ./catalog/templates/service/template.yaml
+      target: ./capabilities/templates/**/template.yaml
     - type: file
       target: ./golden-paths/spring-service/template.yaml
     - type: file
@@ -189,6 +223,11 @@ kubernetes:
 
 platform:
   consoleUrl: http://platform-console.platform-system.svc:8080
+  # Every capability is an operation of the platform API: the portal's
+  # templates and the AI Platform page call it with the signed-in person's
+  # token. The portal has no token of its own for it.
+  api:
+    url: http://platform-api.platform-system.svc:8083
   quality:
     gitUrl: http://gitea.platform-system.svc:3000
   # The engineering standards served to agents: architectures.yaml (the

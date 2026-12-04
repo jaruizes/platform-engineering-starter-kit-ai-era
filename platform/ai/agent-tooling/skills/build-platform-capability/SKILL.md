@@ -5,7 +5,8 @@ description: Use when a platform engineer asks you to build, implement or update
 
 # Building a platform capability from its definition
 
-A platform engineer wrote `platform/capabilities/infrastructure/<name>/capability.yaml`: **what** the
+A platform engineer wrote `platform/capabilities/infrastructure/<name>/capability.yaml` (or accepted
+one proposed by the New Capabilities Proposer agent): **what** the
 capability is (interface), **its limits** (guardrails) and **how to know it
 works** (acceptance criteria). You decide **how** to build it. A person on
 the platform team validates your work against the definition before it is

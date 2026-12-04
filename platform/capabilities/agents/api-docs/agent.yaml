@@ -1,0 +1,41 @@
+# A platform agent: see ../README.md.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PlatformAgent
+metadata:
+  name: api-docs
+  title: API Doc Writer
+  description: >-
+    Documents the APIs of a repository from its code: an OpenAPI contract for
+    the REST endpoints, an AsyncAPI contract for the events it publishes and
+    consumes, a guide for the people who use them, and the catalog entries so
+    the APIs appear in the developer portal. Its result is a pull request.
+spec:
+  stage: experimental
+  owner: platform-team
+  output: pull-request
+  parameters:
+    repository:
+      description: Repository of the platform organization to document, for example shipments-service.
+      required: true
+      type: repository
+    audience:
+      description: Who reads the guide, in plain words.
+      default: Developers of other teams who integrate with this service.
+  permissions:
+    write: true
+    # Documentation only: never the code, the build or the pipeline.
+    protectedPaths: [".platform/**", ".gitea/**", ".github/**", "src/main/**", "src/test/**", "pom.xml", "build.gradle", "Dockerfile"]
+    maxChangedFiles: 15
+  model:
+    effort: high
+    maxTurns: 60
+  guardrails:
+    - id: GR-1
+      rule: Never pushes to the default branch; every change goes in a new branch and a pull request.
+    - id: GR-2
+      rule: Only writes documentation and catalog files; the code, the build and the pipeline are read-only for it.
+    - id: GR-3
+      rule: Documents only what the code shows; anything it infers is marked as such for the reviewer.
+    - id: GR-4
+      rule: Only reads and writes files of the repository it was asked for; it has no shell, network or cluster access.
+  costNote: A few minutes and about 0.3 to 1 EUR of model tokens per repository.

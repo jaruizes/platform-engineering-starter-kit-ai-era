@@ -1,0 +1,16 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: notifications-service
+  description: Emails and SMS to customers, from templates the business edits.
+  annotations:
+    platform.starterkit.dev/sample: "true"
+  tags: [java, spring-boot]
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/checkout
+  # What it needs to work (it tells customers how their shipment goes): the portal draws it and the
+  # platform assistant answers "what breaks if ... fails" with it.
+  dependsOn:
+    - component:default/shipments-service

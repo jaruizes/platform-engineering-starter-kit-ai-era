@@ -54,14 +54,16 @@ if [[ ! -f "$STATE/ca.pem" ]]; then
     -keyout "$STATE/ca.key" -out "$STATE/ca.pem" -subj "/CN=Platform Starter Kit demo CA" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
 fi
-# The tokens of the MCP servers, kept too so .mcp.json survives a new demo.
+# The tokens and the password of the sample people, kept too so a new demo
+# keeps working with the same client configuration.
 if [[ ! -f "$STATE/tokens.env" ]]; then
   cat > "$STATE/tokens.env" <<TOKENS
 PORTAL_MCP_TOKEN=$(openssl rand -hex 24)
-PLATFORM_MCP_TOKEN=$(openssl rand -hex 24)
-PLATFORM_MCP_PORTAL_TOKEN=$(openssl rand -hex 24)
+DEMO_PASSWORD=$(openssl rand -hex 8)
 TOKENS
 fi
+# Demos created before Keycloak had none.
+grep -q '^DEMO_PASSWORD=' "$STATE/tokens.env" || echo "DEMO_PASSWORD=$(openssl rand -hex 8)" >> "$STATE/tokens.env"
 set -a
 source "$STATE/tokens.env"
 set +a
@@ -101,24 +103,4 @@ export PLATFORM_CA_FILE="$STATE/ca.pem"
 # The pipelines push the service images to ECR, with the runner's Pod Identity role.
 export SERVICE_IMAGE_REPOSITORY="$(out service_image_repository)" JIB_FLAGS="-Djib.to.credHelper=ecr-login"
 "$ROOT/deploy/install.sh"
-
-base="https://$PUBLIC_HOST"
-cat <<MSG
-
-  Trust the CA of the demo once, so the browser shows no warning (macOS):
-    sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain $STATE/ca.pem
-
-  Connect Claude Code to the MCP servers on AWS (local scope: it takes
-  precedence over .mcp.json in this folder; make aws-down removes them):
-    claude mcp add --scope local --transport http platform $base:8081/mcp \\
-      --header "Authorization: Bearer $PLATFORM_MCP_TOKEN"
-    claude mcp add --scope local --transport http portal $base:7007/api/mcp-actions/v1/context \\
-      --header "Authorization: Bearer $PORTAL_MCP_TOKEN"
-  and start it so it trusts the CA:
-    NODE_EXTRA_CA_CERTS=$STATE/ca.pem claude
-
-  To clone the repositories of the Git server:
-    git config --global http.$base:3000/.sslCAInfo $STATE/ca.pem
-
-  Next: follow the demo script in examples/scenarios/README.md. When you are done: make aws-down
-MSG
+"$ROOT/deploy/summary.sh"

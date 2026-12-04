@@ -1,7 +1,7 @@
-import { makeStyles } from '@material-ui/core';
+import { makeStyles, useTheme } from '@material-ui/core';
 import { useBrandingImage, usePortalTitle } from '../../branding';
 
-const useStyles = makeStyles({
+const useStyles = makeStyles(theme => ({
   img: {
     height: 28,
     width: 28,
@@ -12,13 +12,16 @@ const useStyles = makeStyles({
     height: 28,
   },
   path: {
-    fill: '#7df3e1',
+    fill: theme.palette.primary.main,
   },
-});
+}));
 
 export const LogoIcon = () => {
   const classes = useStyles();
-  const src = useBrandingImage('logoIcon');
+  const dark = useTheme().palette.type === 'dark';
+  const onLight = useBrandingImage('logoIcon');
+  const onDark = useBrandingImage('logoIconOnDark');
+  const src = dark ? onDark ?? onLight : onLight;
   const title = usePortalTitle();
 
   // The image of the branding, or the Backstage logo if it has none.

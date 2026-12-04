@@ -1,0 +1,40 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: ai-gateway
+  title: AI gateway access
+  description: >-
+    Coming soon. Access to models for your application through the platform's AI gateway: one key per team and environment, a daily budget, the cost of every request and the guardrails of the organization.
+  tags: [coming-soon, ai, llm, finops]
+spec:
+  owner: platform-team
+  type: ai-capability
+  parameters:
+    - title: AI gateway access
+      required: [environment]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        dailyBudgetEur:
+          title: Daily budget (EUR)
+          type: integer
+          default: 10
+          enum: [5, 10, 50]
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'AI gateway access requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The AI gateway is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.

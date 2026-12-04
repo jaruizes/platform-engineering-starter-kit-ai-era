@@ -1,0 +1,56 @@
+# A platform agent: see ../README.md.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PlatformAgent
+metadata:
+  name: capability-proposer
+  title: New Capabilities Proposer
+  description: >-
+    Looks for patterns in the repositories it is given (infrastructure,
+    configuration or code that teams build by hand, again and again) that
+    could become platform capabilities, and proposes them as capability
+    definitions in a pull request of the platform repository. The platform
+    team reviews them and decides which ones to build.
+spec:
+  stage: experimental
+  owner: platform-team
+  output: pull-request
+  # Its pull request goes to the platform repository; the repositories it is
+  # given are read-only. Only the platform team runs it.
+  target: platform
+  parameters:
+    repositories:
+      description: Repositories to analyze, separated by commas (10 at most), for example legacy-orders-service,shipments-service,notifications-service.
+      required: true
+      type: repositories
+    focus:
+      description: What to look for, in plain words.
+      default: >-
+        Infrastructure, integrations, configuration or code that several
+        services build by hand in a similar way, and that the platform could
+        offer as a self-service capability for people and agents.
+    maxProposals:
+      description: How many capabilities to propose at most.
+      type: integer
+      default: 3
+  permissions:
+    write: true
+    # Only new capability definitions: never code, Golden Paths or the
+    # capabilities that exist.
+    writablePaths: ["platform/capabilities/infrastructure/*/capability.yaml"]
+    protectedPaths: [".platform/**", ".gitea/**", ".github/**"]
+    maxChangedFiles: 5
+  model:
+    effort: high
+    maxTurns: 80
+  guardrails:
+    - id: GR-1
+      rule: Never pushes to the default branch; its proposals go in a new branch and a pull request of the platform repository.
+    - id: GR-2
+      rule: Only writes new capability definitions (capability.yaml); it never changes the repositories it analyzes, the code of the platform or a capability that exists.
+    - id: GR-3
+      rule: Every proposal cites its evidence (repository, file and what repeats); what it infers is marked as such.
+    - id: GR-4
+      rule: Only the platform team runs it, because it reads the code of every team it is given.
+    - id: GR-5
+      rule: A proposal is not a decision; the platform team decides in the pull request, and a capability is built only from a merged definition.
+  costNote: Five to fifteen minutes and about 0.5 to 3 EUR of model tokens, depending on the number and size of the repositories.

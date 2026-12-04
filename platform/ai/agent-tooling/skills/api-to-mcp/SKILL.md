@@ -13,7 +13,7 @@ description: Use when someone wants an existing REST business API to be queryabl
 4. Clone the generated Gitea repository. Replace the sample `operations.json`
    with **reviewed** read-only GET operations matching the backend API.
    For Retail, the Starter Kit provides
-   `examples/scenarios/example/data/retail-operations.json`.
+   `demo/data/retail-operations.json`.
 5. Run tests, commit and push. Check the pipeline, Argo CD and deployment
    readiness in the same `env-<environment>` namespace.
 6. For EACH consumer, use their **own** authorized Kubernetes context to

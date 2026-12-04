@@ -1,0 +1,22 @@
+# Agents only delete what an agent requested for the same person (policy agent-deletes).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: agent-deletes
+policies:
+  - ../../30-agent-guardrails.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+userinfo: user-info.yaml
+results:
+  - policy: agent-deletes
+    isValidatingPolicy: true
+    resources: [agent-load-test, nightly]
+    kind: Environment
+    result: pass
+  - policy: agent-deletes
+    isValidatingPolicy: true
+    resources: [payments-dev, unstamped, luis-agent-env, cleanup-bot-env]
+    kind: Environment
+    result: fail

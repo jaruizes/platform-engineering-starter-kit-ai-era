@@ -1,0 +1,39 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-devops
+  title: DevOps agent
+  description: >-
+    Coming soon. Diagnoses failed pipelines, deployments and pods of your environments, explains the cause and proposes the fix as a pull request. It never changes production without an approval.
+  tags: [coming-soon, ai-agent, operations]
+spec:
+  owner: platform-team
+  type: ai-agent
+  parameters:
+    - title: DevOps agent
+      required: [environment]
+      properties:
+        environment:
+          title: Environment
+          type: string
+          description: Ephemeral environment, for example checkout-dev.
+        service:
+          title: Service
+          type: string
+          description: Empty to look at the whole environment.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'DevOps agent requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The DevOps agent is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.

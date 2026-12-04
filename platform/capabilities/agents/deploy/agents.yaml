@@ -1,0 +1,72 @@
+# Where the platform agents run: one Job per task, created by the platform API.
+# - The agents have no Kubernetes API access (no token mounted, no role).
+# - They reach only the Git server (with each agent's own account, in the
+#   secret agent-<name>-git) and the model API over HTTPS.
+# - The platform API may create and read their Jobs and read their pods'
+#   results (termination messages), and nothing else here.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-agents
+  labels:
+    app.kubernetes.io/part-of: platform
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-agent
+  namespace: platform-agents
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform:agents:runner
+  namespace: platform-agents
+rules:
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform:agents:runner
+  namespace: platform-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: platform:agents:runner
+subjects:
+  - kind: ServiceAccount
+    name: platform-api
+    namespace: platform-system
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-agents
+  namespace: platform-agents
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress:
+    # Names.
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # The Git server.
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: platform-system }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: gitea }
+      ports:
+        - { protocol: TCP, port: 3000 }
+    # The model API (Anthropic or Amazon Bedrock).
+    - ports:
+        - { protocol: TCP, port: 443 }

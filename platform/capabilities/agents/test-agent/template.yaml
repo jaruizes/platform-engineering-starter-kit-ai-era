@@ -1,0 +1,39 @@
+# Coming soon: the platform does not offer it yet. The card shows in Self
+# Service where the platform is going; choosing it only records the request
+# (debug:log), nothing is created. Replace it with the real capability when
+# it exists.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-tests
+  title: Test agent
+  description: >-
+    Coming soon. Writes the tests a change is missing (unit, contract and integration), with test data, and runs them in an ephemeral environment before it opens a pull request.
+  tags: [coming-soon, ai-agent, testing]
+spec:
+  owner: platform-team
+  type: ai-agent
+  parameters:
+    - title: Test agent
+      required: [repository]
+      properties:
+        repository:
+          title: Repository
+          type: string
+          description: A service of your teams, for example orders-service.
+        scope:
+          title: What to test
+          type: string
+          description: A pull request number, a package or empty for the whole service.
+  steps:
+    - id: record
+      name: Record the request
+      action: debug:log
+      input:
+        message: 'Test agent requested (coming soon, nothing created)'
+  output:
+    text:
+      - title: Coming soon
+        content: >-
+          The test agent is not offered by the platform yet. Your request has
+          been recorded so the platform team knows it is needed.

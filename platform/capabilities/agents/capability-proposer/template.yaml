@@ -1,0 +1,61 @@
+# The Self Service form of this platform agent (capability-proposer): the
+# portal sends it to the platform API, which checks who asks and runs the agent.
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: agent-capability-proposer
+  title: New Capabilities Proposer
+  description: >-
+    Looks for patterns in the repositories you choose (infrastructure,
+    integrations or code that teams build by hand again and again) and
+    proposes them as new platform capabilities, in a pull request of the
+    platform repository for the platform team to decide. Platform team only.
+  tags: [ai-agent, platform-team, capabilities]
+spec:
+  owner: platform-team
+  type: ai-agent
+  formDecorators:
+    - id: platform-identity
+  parameters:
+    - title: Where to look and what for
+      required: [repositories]
+      properties:
+        repositories:
+          title: Repositories
+          description: The repositories to analyze (10 at most).
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: string
+          ui:field: MultiEntityPicker
+          ui:options:
+            catalogFilter:
+              kind: Component
+        focus:
+          title: What to look for
+          description: Empty for infrastructure, integrations or code that several services build by hand in a similar way.
+          type: string
+          ui:widget: textarea
+        maxProposals:
+          title: Proposals at most
+          type: integer
+          default: 3
+          enum: [1, 3, 5]
+  steps:
+    - id: run
+      name: The New Capabilities Proposer analyzes the repositories (five to fifteen minutes)
+      action: platform:agent:run
+      input:
+        agent: capability-proposer
+        parameters:
+          repositories: ${{ parameters.repositories }}
+          focus: ${{ parameters.focus }}
+          maxProposals: ${{ parameters.maxProposals }}
+  output:
+    links:
+      - title: Pull request in the platform repository
+        url: ${{ steps.run.output.url }}
+    text:
+      - title: What the agent proposes
+        content: ${{ steps.run.output.summary }}

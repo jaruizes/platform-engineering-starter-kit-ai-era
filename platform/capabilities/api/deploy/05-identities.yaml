@@ -1,0 +1,168 @@
+# The identities the platform acts with in the Kubernetes API.
+# - platform-api: the platform API itself. Acts for people, with the person,
+#   their teams and the channel in platform.starterkit.dev annotations.
+# - platform-mcp: how AI agents appear in the Kubernetes API, so that Kyverno
+#   applies the agent guardrails. Nothing runs as it: only the platform API
+#   may act as it (impersonation), after authenticating the agent and its
+#   person with Keycloak and authorizing the request.
+# - platform-console: the read-only console. It decides nothing (approvals go
+#   through the platform API, which replays approved requests as itself).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-mcp
+  namespace: platform-system
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: platform-console
+  namespace: platform-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform:golden-paths:consumer
+rules:
+  # Every Golden Path and capability. The guardrails decide what each one can do.
+  - apiGroups: [platform.starterkit.dev]
+    resources: ["*"]
+    verbs: [get, list, watch, create, patch, delete]
+  # To find the capabilities the platform offers.
+  - apiGroups: [apiextensions.crossplane.io]
+    resources: [compositeresourcedefinitions]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: platform:golden-paths:consumers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: platform:golden-paths:consumer
+subjects:
+  - kind: ServiceAccount
+    name: platform-api
+    namespace: platform-system
+  - kind: ServiceAccount
+    name: platform-mcp
+    namespace: platform-system
+---
+# The console reads Golden Paths, capabilities, approvals and the audit trail.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform:golden-paths:reader
+rules:
+  - apiGroups: [platform.starterkit.dev]
+    resources: ["*"]
+    verbs: [get, list, watch]
+  - apiGroups: [apiextensions.crossplane.io]
+    resources: [compositeresourcedefinitions]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: platform:golden-paths:readers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: platform:golden-paths:reader
+subjects:
+  - kind: ServiceAccount
+    name: platform-console
+    namespace: platform-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform:records:reader
+  namespace: platform-system
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, events]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform:records:reader
+  namespace: platform-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: platform:records:reader
+subjects:
+  - kind: ServiceAccount
+    name: platform-console
+    namespace: platform-system
+---
+# Approval requests and the audit trail live in platform-system. Only the
+# platform API writes them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform:records
+  namespace: platform-system
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, list, watch, create, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [get, list, watch, create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform:records
+  namespace: platform-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: platform:records
+subjects:
+  - kind: ServiceAccount
+    name: platform-api
+    namespace: platform-system
+---
+# Only the platform API acts as the agents' identity.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: platform:api:act-as-agents
+  namespace: platform-system
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [platform-mcp]
+    verbs: [impersonate]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform:api:act-as-agents
+  namespace: platform-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: platform:api:act-as-agents
+subjects:
+  - kind: ServiceAccount
+    name: platform-api
+    namespace: platform-system
+---
+# Granted in each environment (the Environment Golden Path binds it to the
+# platform API), so agents and people can follow their services: pods and
+# their logs, read-only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: platform:services:observer
+rules:
+  - apiGroups: [""]
+    resources: [pods, pods/log]
+    verbs: [get, list]
