@@ -200,6 +200,10 @@ spec:
                 gotemplating.fn.crossplane.io/composition-resource-name: service
                 gotemplating.fn.crossplane.io/ready: "True"
             spec:
+              # Kafka advertises this Service's name, and the topics container
+              # connects through it before the pod is ready: without this the
+              # pod waits for itself and never becomes ready.
+              publishNotReadyAddresses: true
               selector:
                 app.kubernetes.io/name: {{ $server }}
               ports:
