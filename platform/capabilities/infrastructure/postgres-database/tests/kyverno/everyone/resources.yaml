@@ -23,3 +23,12 @@ metadata:
   namespace: env-full
 spec:
   size: small
+---
+# GR-2 with an approved budget: env-shop may have 5 databases, it has 2.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: PostgresDatabase
+metadata:
+  name: gr-2-approved-budget
+  namespace: env-shop
+spec:
+  size: small

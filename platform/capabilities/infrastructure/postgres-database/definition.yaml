@@ -16,7 +16,7 @@ metadata:
       configured differently. Agents that test a change cannot get one at all.
     platform.starterkit.dev/guardrails: >-
       ["Databases can only be created in ephemeral environments (env-* namespaces).",
-       "Each environment can have at most 2 databases.",
+       "Each environment can have at most 2 databases, unless the platform team approved another budget for it (label platform.starterkit.dev/database-budget on its namespace).",
        "Agents can only create small databases on their own; medium and large need human approval."]
     platform.starterkit.dev/examples: >-
       ["I need a database for the orders service in my environment",

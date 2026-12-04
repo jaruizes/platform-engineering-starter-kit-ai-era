@@ -61,7 +61,7 @@ kubectl -n env-payments-dev get pgdb
 | | Rule | |
 |---|---|---|
 | GR-1 | Databases can only be created in ephemeral environments (`env-*` namespaces). | Everyone |
-| GR-2 | Each environment can have at most 2 databases. | Everyone |
+| GR-2 | Each environment can have at most 2 databases, unless the platform team approved another budget for it (label `platform.starterkit.dev/database-budget` on its namespace, which only platform administrators can set). | Everyone |
 | GR-3 | Agents can only create small databases on their own; medium and large need human approval. | Agents |
 
 Estimated cost per day: small 0.50 EUR, medium 2.00 EUR, large 8.00 EUR.

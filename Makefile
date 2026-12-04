@@ -39,6 +39,28 @@ status: ## Show environments, services and pending approvals
 	@kubectl -n platform-system get configmaps -l platform.starterkit.dev/approval-request \
 	  -L platform.starterkit.dev/approval-status
 
+shop-up: ## Demo shop: environment shop and its 8 repositories (pipelines build, Argo CD deploys)
+	@demo/scripts/shop.sh up
+
+shop-status: ## Demo shop: what runs in env-shop
+	@demo/scripts/shop.sh status
+
+shop-break: ## Demo shop: take a piece down, e.g. make shop-break PIECE=shop-kafka
+	@demo/scripts/shop.sh break $(PIECE)
+
+shop-fix: ## Demo shop: bring a piece back (PIECE=all for every piece)
+	@demo/scripts/shop.sh fix $(or $(PIECE),all)
+
+shop-open: ## Demo shop: open the web on http://localhost:4200
+	@demo/scripts/shop.sh open
+
+shop-down: ## Demo shop: delete its repositories and its environment
+	@demo/scripts/shop.sh down
+
+graph-ui: ## Relation graph: FalkorDB browser on http://localhost:3001 (graph platform)
+	@echo "FalkorDB browser: http://localhost:3001 (connect to localhost:6379, graph platform)"
+	@kubectl -n platform-system port-forward svc/falkordb 3001:3000
+
 capability: ## Check a platform capability, e.g. make capability NAME=postgres-database
 	@platform/capabilities/tools/check.sh $(NAME)
 
@@ -63,13 +85,14 @@ demo-quality: ## Demonstrate an ArchUnit violation failing and its correction pa
 demo-spring-e2e: ## Run discount-service black-box acceptance checks in an ephemeral environment
 	@demo/scripts/quality-gated-spring-e2e.sh $(or $(SERVICE),discount-service) $(ENVIRONMENT)
 
-test: ## Run the unit tests of the platform API, MCP server, console, platform agents and capability tools
+test: ## Run the unit tests of the platform API, MCP server, console, relation graph, platform agents and capability tools
 	$(PYTHON) -m pytest -q platform/capabilities/api/tests
 	$(PYTHON) -m pytest -q platform/access/mcp/tests
 	$(PYTHON) -m pytest -q platform/access/cli/tests
+	$(PYTHON) -m pytest -q platform/cognitive/relation-graph/tests
 	$(PYTHON) -m pytest -q platform/capabilities/tools/tests
 	$(PYTHON) -m pytest -q platform/capabilities/quality/runtime/tests
 	PYTHONPATH=platform/capabilities/agents/runner $(PYTHON) -m pytest -q platform/capabilities/agents/runner/tests
 	PYTHONPATH=platform/capabilities/golden-paths/api-mcp-adapter/skeleton $(PYTHON) -m pytest -q platform/capabilities/golden-paths/api-mcp-adapter/skeleton/tests demo/tests
 
-.PHONY: help up down aws-up aws-down info demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test
+.PHONY: help up down aws-up aws-down info demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test shop-up shop-status shop-break shop-fix shop-open shop-down graph-ui

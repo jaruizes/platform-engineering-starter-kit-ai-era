@@ -43,7 +43,7 @@ spec:
         rule: Databases can only be created in ephemeral environments (env-* namespaces).
         enforcement: deny
       - id: GR-2
-        rule: Each environment can have at most 2 databases.
+        rule: Each environment can have at most 2 databases, unless the platform team approved another budget for it (label platform.starterkit.dev/database-budget on its namespace).
         enforcement: deny
     agents:
       - id: GR-3
