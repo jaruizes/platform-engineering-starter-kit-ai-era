@@ -1,0 +1,8 @@
+# The external business API of shop-notifications (architecture rule AAC-008).
+# Describe each endpoint here before or together with its implementation.
+openapi: 3.0.3
+info:
+  title: shop-notifications
+  description: Notices to customers, such as order paid or order on its way.
+  version: 0.1.0
+paths: {}

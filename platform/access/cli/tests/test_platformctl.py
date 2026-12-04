@@ -47,13 +47,42 @@ ANSWERS = {
                                                        "vulnerabilities": ["CVE-2022-42889"]}],
                                          "searchedServices": 3, "withoutEvidence": ["orders"]},
     "/v1/approvals?status=pending": [],
+    "/v1/relation-graph/impact?name=shop-inventory": {
+        "target": {"ref": "component:shop-inventory", "name": "shop-inventory", "type": "service", "owner": "retail",
+                   "runbook": "http://git/runbook"},
+        "features": [{"name": "feature-comprar", "title": "Comprar", "owner": "checkout", "severity": "down",
+                      "why": "stops working: it needs shop-inventory synchronously"}],
+        "unaffectedFeatures": ["feature-seguir-mi-envio"],
+        "components": [{"name": "shop-orders", "owner": "checkout", "severity": "down",
+                        "path": ["shop-orders", "shop-inventory-api", "shop-inventory"]},
+                       {"name": "shop-shipments", "owner": "checkout", "severity": "degraded",
+                        "path": ["shop-shipments", "order-paid", "shop-orders"]}],
+        "teams": [{"team": "checkout", "affected": ["Comprar", "shop-orders"]}]},
+    "/v1/relation-graph/needs?name=Comprar": {
+        "target": {"name": "feature-comprar", "title": "Comprar"},
+        "needs": [{"name": "shop-inventory", "type": "service", "owner": "retail", "ifItFails": "down",
+                   "path": ["feature-comprar", "shop-inventory"]}]},
+    "/v1/relation-graph/diagnosis?name=Comprar": {
+        "target": {"name": "feature-comprar", "title": "Comprar"},
+        "conclusion": "Most likely cause: shop-inventory (down, and nothing it needs is down).",
+        "candidates": [{"name": "shop-inventory", "owner": "retail", "state": "down", "verdict": "likely cause",
+                        "detail": "no pods running", "runbook": "http://git/runbook"},
+                       {"name": "shop-orders", "owner": "checkout", "state": "up", "verdict": "working",
+                        "detail": "1/1 pods ready"}]},
+    "/v1/relation-graph/search?q=stock": {"query": "stock", "method": "full-text", "results": [
+        {"name": "shop-inventory", "kind": "Component", "owner": "retail", "description": "Products and stock",
+         "features": ["Comprar"]}]},
+    "/v1/relation-graph": {"backend": "falkordb", "semanticSearch": "full-text index", "syncedAt": NOW,
+                           "relations": 40, "nodes": {"Feature": 3, "Component": 7},
+                           "features": [{"name": "feature-comprar", "title": "Comprar", "description": "Buy"}]},
     "/v1/golden-paths": [{"name": "spring-service", "description": "A service",
                           "parameters": [{"name": "name", "required": True}, {"name": "size", "default": "s"}]}],
 }
 COMMANDS = [["whoami"], ["overview"], ["status"], ["environments"], ["agents"], ["agent", "tasks"],
             ["agent", "status", "api-docs-2"], ["supply-chain", "notifications-service"],
             ["component", "commons-text"], ["approvals"], ["golden-paths"],
-            ["agent", "run", "capability-proposer", "repositories=a,b"]]
+            ["agent", "run", "capability-proposer", "repositories=a,b"], ["impact", "shop-inventory"],
+            ["needs", "Comprar"], ["diagnose", "Comprar"], ["find", "stock"], ["graph"]]
 
 
 @pytest.fixture
@@ -93,6 +122,17 @@ def test_what_matters_is_on_screen(platform, monkeypatch, capsys):
     ctl.main(["agent", "status", "api-docs-2"])
     out = capsys.readouterr().out
     assert "pulls/2" in out and "claude-opus-5-5" in out and "Documented 4 endpoints" in out
+
+
+def test_what_breaks_is_said_with_the_chain_and_the_teams(platform, monkeypatch, capsys):
+    monkeypatch.setattr(ctl, "COLOR", False)
+    ctl.main(["impact", "shop-inventory"])
+    out = capsys.readouterr().out
+    assert "If shop-inventory fails" in out and "Comprar" in out and "down" in out
+    assert "shop-orders → shop-inventory-api → shop-inventory" in out and "Who to call" in out
+    ctl.main(["diagnose", "Comprar"])
+    out = capsys.readouterr().out
+    assert "Most likely cause: shop-inventory" in out and "likely cause" in out and "http://git/runbook" in out
 
 
 def script(*answers):

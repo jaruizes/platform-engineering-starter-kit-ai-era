@@ -1,0 +1,83 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-orders
+  description: Orders of the shop. Reserves stock, charges the card and announces every paid order.
+  # The architecture (and version) this service follows: agents read its rules
+  # with platform.get-standards-for-entity before changing it.
+  labels:
+    platform.starterkit.dev/architecture: backend-spring-v2
+  annotations:
+    platform.starterkit.dev/requested-by: user:default/marta
+    platform.starterkit.dev/template: spring-service
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=shop-orders
+    # Where it runs and its runbook: the relation graph uses them to check
+    # its live state and to say what to read when it fails.
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/runbook: http://localhost:3000/platform/shop-orders/src/branch/main/docs/operations.md
+    # Events are written to an outbox table with the order and published from it:
+    # if Kafka is down the service keeps working and its events wait.
+    platform.starterkit.dev/publishing: outbox
+  tags: [java, spring-boot, kafka, orders, checkout, pedidos, compras]
+  links:
+    - url: http://localhost:7007/docs/default/component/engineering-standards/backend-spring-v2/architecture-rules/
+      title: Architecture rules (backend v2)
+      icon: docs
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - airesource:default/backend-spring-v2
+    - resource:default/shop-orders-db
+  providesApis:
+    - api:default/shop-orders-api
+    - api:default/order-paid
+  consumesApis:
+    - api:default/shop-inventory-api
+    - api:default/shop-payments-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: shop-orders-api
+  description: Places an order, reserving the stock and charging the card.
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  definition:
+    $text: ./contracts/openapi.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: order-paid
+  description: Every paid order, with its customer and items (Kafka topic order-paid).
+  annotations:
+    # The broker that carries it: if it is down, nobody gets these events.
+    platform.starterkit.dev/message-broker: resource:default/shop-kafka
+spec:
+  type: asyncapi
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  definition:
+    $text: ./contracts/asyncapi.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: shop-orders-db
+  description: PostgreSQL of shop-orders (platform capability postgres-database, deploy/database.yaml).
+  annotations:
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/workload: shop-orders-db-postgres
+spec:
+  type: database
+  owner: group:default/checkout
+  system: shop

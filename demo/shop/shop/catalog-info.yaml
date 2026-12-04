@@ -1,0 +1,101 @@
+# The shop as a whole: the system, its business features and what its
+# services share (the message broker). The relation graph of the platform
+# reads it with the catalog-info.yaml of every service to answer "what
+# breaks if X fails" and "what could be failing if Comprar gives errors".
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: shop
+  title: Online shop
+  description: The online shop of the demo. A web, a BFF and five services that talk over REST and Kafka.
+spec:
+  owner: group:default/checkout
+---
+# A business feature is a Component of type feature. Its dependsOn is the
+# path that serves it, from the web to the deepest service: the graph does
+# not guess it from the calls between services (the BFF calls everything,
+# but Comprar does not need shipments).
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: feature-comprar
+  title: Comprar
+  description: >-
+    Customers choose products and pay for them. The web asks the BFF, which
+    asks orders; orders reserves the stock in inventory and charges the card
+    in payments. Business impact if it fails, no sales.
+  tags: [feature, business, checkout, purchase, sales]
+  annotations:
+    platform.starterkit.dev/environment: shop
+spec:
+  type: feature
+  lifecycle: production
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - component:default/shop-web
+    - component:default/shop-bff
+    - component:default/shop-orders
+    - component:default/shop-inventory
+    - component:default/shop-payments
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: feature-seguir-mi-envio
+  title: Seguir mi envío
+  description: >-
+    Customers see where their paid order is. Shipments creates the shipment
+    when it gets the order-paid event from orders (Kafka) and the web shows
+    its tracking through the BFF.
+  tags: [feature, business, shipping, tracking, delivery]
+  annotations:
+    platform.starterkit.dev/environment: shop
+spec:
+  type: feature
+  lifecycle: production
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - component:default/shop-web
+    - component:default/shop-bff
+    - component:default/shop-shipments
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: feature-recibir-avisos
+  title: Recibir avisos
+  description: >-
+    Customers get a notice when their order is paid and when it is on its
+    way. Notifications listens to order-paid and shipment-dispatched (Kafka)
+    and the web shows the notices through the BFF.
+  tags: [feature, business, notices, customers, notifications]
+  annotations:
+    platform.starterkit.dev/environment: shop
+spec:
+  type: feature
+  lifecycle: production
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - component:default/shop-web
+    - component:default/shop-bff
+    - component:default/shop-notifications
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: shop-kafka
+  description: >-
+    Kafka of the shop (platform capability message-broker, deploy/message-broker.yaml).
+    Carries order-paid and shipment-dispatched.
+  annotations:
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/workload: shop-kafka
+    platform.starterkit.dev/runbook: http://localhost:7007/docs/default/component/message-broker
+  tags: [kafka, messaging, events]
+spec:
+  type: message-broker
+  owner: group:default/checkout
+  system: shop

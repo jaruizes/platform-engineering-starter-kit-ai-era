@@ -1,0 +1,15 @@
+# The shop's Kafka, from the message-broker capability of the platform.
+# Argo CD applies this folder (GitOps), like the services' deploy/ folders.
+# The services get its address from the messageBroker field of their
+# SpringService (KAFKA_BOOTSTRAP_SERVERS).
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: shop
+  namespace: env-shop
+  annotations:
+    platform.starterkit.dev/service-created-by: user:default/marta
+spec:
+  size: small
+  topics: order-paid,shipment-dispatched
+  retentionHours: 72

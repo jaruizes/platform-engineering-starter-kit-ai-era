@@ -239,8 +239,13 @@ sed "s|\${KEYCLOAK_VERSION}|$KEYCLOAK_VERSION|" "$ROOT/platform/access/identity/
 kubectl -n platform-system rollout restart deployment/keycloak >/dev/null
 kubectl -n platform-system rollout status deployment/keycloak --timeout=300s || diagnose keycloak
 
+step "Deploying the relation graph (FalkorDB): what depends on what, for every channel"
+sed "s|\${FALKORDB_VERSION}|$FALKORDB_VERSION|" "$ROOT/platform/cognitive/relation-graph/deploy/falkordb.yaml" \
+  | kubectl apply -f -
+kubectl -n platform-system rollout status deployment/falkordb --timeout=180s || diagnose falkordb
+
 step "Building and deploying the platform API (every capability, authorized) and the console"
-IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema --build-context agents=$ROOT/platform/capabilities/agents --build-context standards=$ROOT/platform/cognitive/knowledge/standards ${API_BUILD_ARGS:-}")"
+IMAGE="$(load_image "$API_IMAGE" "$ROOT/platform/capabilities/api" "--build-context golden-paths=$ROOT/platform/capabilities/golden-paths --build-context schema=$ROOT/platform/capabilities/schema --build-context agents=$ROOT/platform/capabilities/agents --build-context standards=$ROOT/platform/cognitive/knowledge/standards --build-context relation-graph=$ROOT/platform/cognitive/relation-graph ${API_BUILD_ARGS:-}")"
 # Where the platform agents run, and the runner image their tasks use.
 kubectl apply -f "$ROOT/platform/capabilities/agents/deploy/agents.yaml"
 AGENT_TAG="$(load_image "$AGENT_IMAGE" "$ROOT/platform/capabilities/agents/runner" "--build-context agents=$ROOT/platform/capabilities/agents ${AGENT_BUILD_ARGS:-}")"

@@ -64,6 +64,21 @@ export async function createRouter({
     );
   });
 
+  // The relation graph (cognitive layer): what breaks if this piece fails, or what a feature needs.
+  router.get('/relation-graph/:question/:name', async (req, res) => {
+    await httpAuth.credentials(req, { allow: ['user'] });
+    const { question, name } = req.params;
+    if (question !== 'impact' && question !== 'needs') {
+      throw new InputError('question must be impact or needs');
+    }
+    if (!/^[a-z0-9]([-a-z0-9]{0,62}[a-z0-9])?$/.test(name)) {
+      throw new InputError('Invalid entity name');
+    }
+    await forward(res, () =>
+      api.relationGraph(req.header(PLATFORM_TOKEN_HEADER) ?? '', question, name),
+    );
+  });
+
   // The approver is the person whose token this is: the platform API checks
   // the approver role for the team and four eyes, not the portal.
   router.post('/approvals/:id', async (req, res) => {

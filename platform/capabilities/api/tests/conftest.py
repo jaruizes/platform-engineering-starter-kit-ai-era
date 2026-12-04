@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pytest
@@ -7,6 +8,8 @@ from platform_api import agents, golden_paths
 from platform_api.golden_paths import RenderedFile
 
 ROOT = Path(__file__).resolve().parents[4]
+# The relation graph of the cognitive layer (copied into the image by its Dockerfile).
+sys.path.insert(0, str(ROOT / "platform/cognitive/relation-graph"))
 
 
 @pytest.fixture
