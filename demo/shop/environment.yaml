@@ -1,0 +1,12 @@
+# The environment of the demo shop (make shop-up). Large: seven workloads,
+# five databases and a Kafka. Created by the platform team for the demo, who
+# also approves its budget of five databases (GR-2 of postgres-database).
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: Environment
+metadata:
+  name: shop
+spec:
+  team: checkout
+  purpose: Demo shop for the relation graph (what breaks if X fails)
+  size: large
+  ttlHours: 72

@@ -8,6 +8,7 @@
 #   credentials only) and AWS_REGION (default eu-west-1).
 # ALLOWED_CIDRS: comma-separated addresses that can reach the platform
 #   (default: the public IP of this computer).
+# NODE_COUNT: number of nodes (default 4, enough for the demo shop).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -72,6 +73,7 @@ step "Creating the AWS infrastructure with OpenTofu (VPC, EKS, ECR, load balance
 export TF_VAR_allowed_cidrs="[\"${ALLOWED_CIDRS//,/\",\"}\"]"
 export TF_VAR_ca_cert_pem="$(cat "$STATE/ca.pem")"
 export TF_VAR_ca_key_pem="$(cat "$STATE/ca.key")"
+[[ -z "${NODE_COUNT:-}" ]] || export TF_VAR_node_count="$NODE_COUNT"
 "$TOFU" -chdir="$AWS_DIR" init -input=false >/dev/null
 "$TOFU" -chdir="$AWS_DIR" apply -input=false -auto-approve
 out() { "$TOFU" -chdir="$AWS_DIR" output -raw "$1"; }

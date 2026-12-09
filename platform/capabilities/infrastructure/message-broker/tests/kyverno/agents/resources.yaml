@@ -1,0 +1,23 @@
+# GR-3: an agent asking for each size.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-3-small
+  namespace: env-shop
+spec:
+  size: small
+---
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-3-default-size
+  namespace: env-shop
+spec: {}
+---
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: gr-3-medium
+  namespace: env-shop
+spec:
+  size: medium

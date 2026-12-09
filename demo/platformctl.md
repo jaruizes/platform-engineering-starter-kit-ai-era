@@ -39,6 +39,11 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 | Seguir una tarea | `platformctl agent status version-upgrade-<task>` · `platformctl agent tasks`; o `agent run ... --wait`, que espera a la PR | Miembros del equipo |
 | SBOM y vulnerabilidades de un servicio | `platformctl supply-chain notifications-service` | Miembros del equipo |
 | Qué servicios usan una librería | `platformctl component commons-text [--version 1.9]` | Busca solo en los servicios de mis equipos |
+| Qué se cae si falla algo, y a quién llamar | `platformctl impact shop-kafka` | Cualquiera |
+| Qué necesita una funcionalidad o un servicio | `platformctl needs "Seguir mi envío"` | Cualquiera |
+| Qué puede estar fallando cuando algo da errores | `platformctl diagnose Comprar [--environment shop]` | Cualquiera; el estado en vivo, solo de los entornos que puedes ver |
+| Buscar piezas del catálogo por lo que significan | `platformctl find "cobros con tarjeta"` | Cualquiera |
+| El grafo de relaciones: qué tiene y dónde vive | `platformctl graph [--sync]` | Cualquiera |
 | Preguntar o pedir algo con tus palabras | `platformctl ask "¿qué se rompe si cae legacy-orders-service?"` · `platformctl chat` | Cualquiera: el asistente puede lo mismo que tú, y pregunta antes de cambiar nada |
 
 ## Guiones por escenario
@@ -73,6 +78,20 @@ platformctl agent run vulnerability-fix repository=notifications-service
 platformctl agent run pr-review repository=notifications-service pullRequest=1 focus=security
 ```
 
+**¿Qué se cae si falla X?** ([guía](guides/what-breaks-if.md)), como **marta** (checkout), con la tienda desplegada (`make shop-up`):
+
+```bash
+platformctl graph --sync
+platformctl impact shop-kafka                # Comprar sigue; envíos y avisos se degradan
+make shop-break PIECE=shop-payments-db
+platformctl diagnose Comprar                 # causa probable: shop-payments-db (equipo payments)
+make shop-fix PIECE=shop-payments-db
+platformctl impact shop-shipments            # Seguir mi envío se degrada, no se cae (el BFF tiene plan B)
+platformctl needs "Seguir mi envío"
+platformctl find "cobros con tarjeta"
+platformctl ask "¿qué servicios dejan de recibir eventos si cae Kafka y de quién son?"
+```
+
 Como **luis** (payments), las mismas peticiones sobre repositorios de checkout se deniegan y quedan en la auditoría.
 
 ## El asistente: la plataforma en conversación
@@ -81,7 +100,7 @@ Como **luis** (payments), las mismas peticiones sobre repositorios de checkout s
 
 ```bash
 platformctl ask "¿cómo están mis entornos y qué hay pendiente de aprobar?"
-platformctl ask "¿qué se rompe si cae legacy-orders-service y de quién es cada cosa?"
+platformctl ask "¿qué se rompe si cae shop-inventory y de quién es cada cosa?"
 platformctl ask "necesito un entorno pequeño para probar la PR 123, 4 horas"
 platformctl ask "¿qué vulnerabilidades críticas tiene notifications-service? arréglalas"
 platformctl ask "¿cómo tiene que ser la arquitectura de un servicio Spring nuevo?"

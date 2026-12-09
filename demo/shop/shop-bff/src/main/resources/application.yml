@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: shop-bff
+
+# The services this one calls, by their Service name in the environment.
+shop:
+  inventory:
+    url: ${SHOP_INVENTORY_URL:http://shop-inventory}
+  orders:
+    url: ${SHOP_ORDERS_URL:http://shop-orders}
+  shipments:
+    url: ${SHOP_SHIPMENTS_URL:http://shop-shipments}
+  notifications:
+    url: ${SHOP_NOTIFICATIONS_URL:http://shop-notifications}
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs

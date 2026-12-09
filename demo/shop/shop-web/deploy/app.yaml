@@ -1,0 +1,14 @@
+# The platform pipeline writes the container image here. Argo CD applies this
+# App resource and Crossplane creates the Deployment and Service.
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: App
+metadata:
+  name: shop-web
+  namespace: env-shop
+  annotations:
+    platform.starterkit.dev/service-created-by: user:default/marta
+spec:
+  image: ""
+  port: 8080
+  replicas: 1
+  backendService: shop-bff

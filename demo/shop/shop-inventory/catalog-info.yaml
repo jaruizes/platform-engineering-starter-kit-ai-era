@@ -1,0 +1,60 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-inventory
+  description: Products of the shop and their stock, what can be sold and how many units are left.
+  # The architecture (and version) this service follows: agents read its rules
+  # with platform.get-standards-for-entity before changing it.
+  labels:
+    platform.starterkit.dev/architecture: backend-spring-v2
+  annotations:
+    platform.starterkit.dev/requested-by: user:default/marta
+    platform.starterkit.dev/template: spring-service
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=shop-inventory
+    # Where it runs and its runbook: the relation graph uses them to check
+    # its live state and to say what to read when it fails.
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/runbook: http://localhost:3000/platform/shop-inventory/src/branch/main/docs/operations.md
+  tags: [java, spring-boot, stock, inventario, productos, catalogue]
+  links:
+    - url: http://localhost:7007/docs/default/component/engineering-standards/backend-spring-v2/architecture-rules/
+      title: Architecture rules (backend v2)
+      icon: docs
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/retail
+  system: shop
+  dependsOn:
+    - airesource:default/backend-spring-v2
+    - resource:default/shop-inventory-db
+  providesApis:
+    - api:default/shop-inventory-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: shop-inventory-api
+  description: Products and stock. Lists products and reserves units for an order.
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: group:default/retail
+  system: shop
+  definition:
+    $text: ./contracts/openapi.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: shop-inventory-db
+  description: PostgreSQL of shop-inventory (platform capability postgres-database, deploy/database.yaml).
+  annotations:
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/workload: shop-inventory-db-postgres
+spec:
+  type: database
+  owner: group:default/retail
+  system: shop

@@ -25,3 +25,8 @@ results:
     resources: [env-full/gr-2-over-budget]
     kind: PostgresDatabase
     result: fail
+  - policy: postgres-database-guardrails
+    isValidatingPolicy: true
+    resources: [env-shop/gr-2-approved-budget]
+    kind: PostgresDatabase
+    result: pass

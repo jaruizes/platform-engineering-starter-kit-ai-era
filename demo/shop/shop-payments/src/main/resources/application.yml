@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: shop-payments
+  datasource:
+    # Environment-specific values come from SPRING_DATASOURCE_* variables (DR-010).
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shop_payments}
+    username: ${SPRING_DATASOURCE_USERNAME:shop_payments}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    # Fail fast when the database is down: the caller gets an answer in seconds.
+    hikari:
+      connection-timeout: 3000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs

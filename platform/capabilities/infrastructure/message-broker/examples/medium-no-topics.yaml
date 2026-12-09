@@ -1,0 +1,8 @@
+apiVersion: platform.starterkit.dev/v1alpha1
+kind: MessageBroker
+metadata:
+  name: events
+  namespace: env-payments-dev
+spec:
+  size: medium
+  retentionHours: 168

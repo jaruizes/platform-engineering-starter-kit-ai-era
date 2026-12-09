@@ -1,0 +1,40 @@
+# The external business API of shop-shipments (architecture rule AAC-008).
+# Describe each endpoint here before or together with its implementation.
+openapi: 3.0.3
+info:
+  title: shop-shipments
+  description: Shipments of paid orders and their tracking.
+  version: 0.1.0
+paths:
+  /api/shipments/{orderId}:
+    get:
+      summary: The shipment of a paid order.
+      operationId: getShipment
+      parameters:
+        - {name: orderId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Shipped.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Shipment"}}}
+        "404": {description: Not shipped yet (or order-paid has not arrived)., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-shipments-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    Shipment:
+      type: object
+      properties:
+        orderId: {type: string}
+        status: {type: string, enum: [DISPATCHED]}
+        carrier: {type: string}
+        trackingCode: {type: string}
+        dispatchedAt: {type: string, format: date-time}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

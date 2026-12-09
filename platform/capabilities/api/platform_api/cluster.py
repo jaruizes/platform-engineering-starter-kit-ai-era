@@ -657,3 +657,30 @@ def list_agent_jobs() -> list[tuple[dict[str, Any], dict[str, Any] | None]]:
         finished = (data.get("status") or {}).get("succeeded") or (data.get("status") or {}).get("failed")
         result.append((data, _task_result(data["metadata"]["name"]) if finished else None))
     return result
+
+
+# --- Live state of a workload (relation graph diagnosis) ----------------------------------
+
+
+def workload_state(namespace: str, workload: str) -> dict[str, Any]:
+    """Whether the pods of a workload (label app.kubernetes.io/name) are running and ready."""
+    try:
+        pods = _core().list_namespaced_pod(namespace, label_selector=f"app.kubernetes.io/name={workload}").items
+    except ApiException as err:
+        return {"state": "unknown", "detail": f"its pods could not be read ({err.status})"}
+    pods = [p for p in pods if not p.metadata.deletion_timestamp]
+    if not pods:
+        return {"state": "down", "detail": "no pods running (scaled to 0 or not deployed)"}
+    ready, reasons, restarts = 0, set(), 0
+    for pod in pods:
+        statuses = pod.status.container_statuses or []
+        restarts += sum(s.restart_count or 0 for s in statuses)
+        if statuses and all(s.ready for s in statuses):
+            ready += 1
+        for s in statuses:
+            waiting = s.state.waiting if s.state else None
+            if waiting and waiting.reason:
+                reasons.add(waiting.reason)
+    detail = f"{ready}/{len(pods)} pods ready" + (f", {', '.join(sorted(reasons))}" if reasons else "") + (
+        f", {restarts} restarts" if restarts else "")
+    return {"state": "up" if ready else "down", "detail": detail}

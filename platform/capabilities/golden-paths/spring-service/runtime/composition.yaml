@@ -26,6 +26,7 @@ spec:
                   "medium" (dict "cpu" "500m" "memory" "512Mi") }}
             {{- $size := get $sizes ($xr.spec.size | default "small") }}
             {{- $db := $xr.spec.database | default "" }}
+            {{- $broker := $xr.spec.messageBroker | default "" }}
             {{- $deploy := dig "resources" "deployment" "resource" dict .observed }}
             {{- $available := dig "status" "availableReplicas" 0 $deploy }}
             {{- /* No image yet: the service's pipeline has not built one. */}}
@@ -73,8 +74,10 @@ spec:
                       ports:
                         - name: http
                           containerPort: {{ $xr.spec.port }}
-                      {{- if $db }}
+                      {{- if or $db $broker }}
                       env:
+                      {{- end }}
+                      {{- if $db }}
                         {{- range $var, $key := dict "DATABASE_HOST" "host" "DATABASE_PORT" "port" "DATABASE_NAME" "database" "DATABASE_USERNAME" "username" "DATABASE_PASSWORD" "password" }}
                         - name: {{ $var }}
                           valueFrom:
@@ -88,6 +91,16 @@ spec:
                           value: $(DATABASE_USERNAME)
                         - name: SPRING_DATASOURCE_PASSWORD
                           value: $(DATABASE_PASSWORD)
+                      {{- end }}
+                      {{- if $broker }}
+                        # The MessageBroker (message-broker capability) of the environment.
+                        - name: KAFKA_BOOTSTRAP_SERVERS
+                          valueFrom:
+                            secretKeyRef:
+                              name: {{ $broker }}-kafka-connection
+                              key: bootstrapServers
+                        - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+                          value: $(KAFKA_BOOTSTRAP_SERVERS)
                       {{- end }}
                       # Slow starters (a JVM on a quarter of a CPU) get up to
                       # three minutes before the liveness probe counts.

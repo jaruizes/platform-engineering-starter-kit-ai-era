@@ -1,0 +1,27 @@
+# Policy tests for the guardrails that apply to everyone (GR-1, GR-2).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: message-broker-guardrails
+policies:
+  - ../../../policy.yaml
+resources:
+  - resources.yaml
+clusterResources:
+  - cluster.yaml
+results:
+  - policy: message-broker-guardrails
+    isValidatingPolicy: true
+    resources: [env-shop/gr-1-in-environment]
+    kind: MessageBroker
+    result: pass
+  - policy: message-broker-guardrails
+    isValidatingPolicy: true
+    resources: [default/gr-1-outside-environment]
+    kind: MessageBroker
+    result: fail
+  - policy: message-broker-guardrails
+    isValidatingPolicy: true
+    resources: [env-full/gr-2-second-broker]
+    kind: MessageBroker
+    result: fail

@@ -25,6 +25,12 @@
     GET    /v1/agent-tasks[?agent=]                     tasks of your teams' repositories
     GET    /v1/agent-tasks/{task}                       status and result: pull request or review
     GET    /v1/agent-tasks/{task}/follow                the same with X-Follow-Token (from starting it), no token
+    GET    /v1/relation-graph[?sync=true]                the relation graph: pieces, features, backend
+    GET    /v1/relation-graph/impact?name=               what breaks if it fails, and who owns it
+    GET    /v1/relation-graph/needs?name=                what a feature or component needs
+    GET    /v1/relation-graph/diagnosis?name=[&environment=]   what could be failing, with live state
+    GET    /v1/relation-graph/search?q=                  pieces by what they mean
+    GET    /v1/relation-graph/pieces/{name}              one piece and its direct relations
     POST   /v1/assistant                                {"messages": [...], "decisions": {id: bool}}: a stream
                                                         of JSON lines (assistant.py), for people
 
@@ -55,9 +61,10 @@ from .service import Conflict, Forbidden, NotFound, Platform
 def default_platform() -> Platform:
     from . import cluster, delivery, quality
 
+    git = GitServer.from_environment()
     four_eyes = os.environ.get("APPROVALS_FOUR_EYES", "true").lower() not in ("false", "0", "no")
     return Platform(
-        git=GitServer.from_environment(),
+        git=git,
         state=golden_paths.State(kube.environment_exists, kube.spring_service_exists),
         record=cluster.record,
         catalog=golden_paths.catalog(),
@@ -66,7 +73,16 @@ def default_platform() -> Platform:
         quality=quality,
         four_eyes=four_eyes,
         agents=agents.catalog(),
+        relations=default_relation_graph(git),
     )
+
+
+def default_relation_graph(git: GitServer) -> Any:
+    """The relation graph of the cognitive layer, fed from the catalog-info.yaml of every repository
+    (platform/cognitive/relation-graph). In FalkorDB with FALKORDB_URL; in memory without it."""
+    from relation_graph import RelationGraph
+
+    return RelationGraph(source=git.catalog_documents)
 
 
 def default_authenticator() -> Authenticator:
@@ -208,6 +224,30 @@ def create_app(platform: Platform, authenticator: Authenticator,
         return await call(platform.follow_agent_task, request.path_params["task"],
                           request.headers.get("x-follow-token", ""))
 
+    def name_of(request: Request) -> str:
+        name = request.query_params.get("name") or ""
+        if not name:
+            raise golden_paths.InvalidRequest("Say which piece: name=<component, feature or resource>.")
+        return name
+
+    async def relation_graph(request: Request, who) -> Any:
+        return await call(platform.relation_graph, who, request.query_params.get("sync") == "true")
+
+    async def impact(request: Request, who) -> Any:
+        return await call(platform.impact, who, name_of(request))
+
+    async def needs(request: Request, who) -> Any:
+        return await call(platform.needs, who, name_of(request))
+
+    async def diagnosis(request: Request, who) -> Any:
+        return await call(platform.diagnose, who, name_of(request), request.query_params.get("environment") or None)
+
+    async def search_graph(request: Request, who) -> Any:
+        return await call(platform.search_graph, who, request.query_params.get("q") or "")
+
+    async def piece(request: Request, who) -> Any:
+        return await call(platform.describe_piece, who, request.path_params["name"])
+
     async def converse(request: Request):
         """The assistant answers as it works: one JSON object per line."""
         try:
@@ -260,6 +300,12 @@ def create_app(platform: Platform, authenticator: Authenticator,
         Route("/v1/agent-tasks", handle(list_agent_tasks), methods=["GET"]),
         Route("/v1/agent-tasks/{task}", handle(get_agent_task), methods=["GET"]),
         Route("/v1/agent-tasks/{task}/follow", handle(follow_agent_task, public=True), methods=["GET"]),
+        Route("/v1/relation-graph", handle(relation_graph), methods=["GET"]),
+        Route("/v1/relation-graph/impact", handle(impact), methods=["GET"]),
+        Route("/v1/relation-graph/needs", handle(needs), methods=["GET"]),
+        Route("/v1/relation-graph/diagnosis", handle(diagnosis), methods=["GET"]),
+        Route("/v1/relation-graph/search", handle(search_graph), methods=["GET"]),
+        Route("/v1/relation-graph/pieces/{name}", handle(piece), methods=["GET"]),
         Route("/v1/assistant", converse, methods=["POST"]),
         Route("/healthz", healthz),
     ])

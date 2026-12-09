@@ -23,9 +23,9 @@ variable "node_ami_type" {
 }
 
 variable "node_count" {
-  description = "Number of nodes. Two m7g.large (2 vCPU, 8 GiB each) run the whole platform."
+  description = "Number of nodes (m7g.large: 2 vCPU, 8 GiB each). Four leave room for the demo shop and its pipelines."
   type        = number
-  default     = 2
+  default     = 4
 }
 
 variable "allowed_cidrs" {

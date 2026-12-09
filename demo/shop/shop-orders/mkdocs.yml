@@ -1,0 +1,12 @@
+# The documentation of this service in the developer portal (TechDocs). It
+# documents what only this repository can tell; the engineering standards are
+# linked, not copied. The service documentation agent can complete it.
+site_name: shop-orders
+site_description: Orders of the shop. Reserves stock, charges the card and announces every paid order.
+docs_dir: docs
+nav:
+  - Overview: index.md
+  - Architecture: architecture.md
+  - Operations: operations.md
+plugins:
+  - techdocs-core

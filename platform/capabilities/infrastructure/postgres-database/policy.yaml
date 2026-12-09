@@ -23,8 +23,15 @@ spec:
         operations: [CREATE]
         resources: [postgresdatabases]
   variables:
+    # 2 per environment, unless the platform team approved another budget for
+    # it: the label platform.starterkit.dev/database-budget on its namespace
+    # (only platform administrators can label namespaces).
+    - name: namespace
+      expression: dyn(resource.Get("v1", "namespaces", "", object.metadata.namespace))
     - name: maxPerEnvironment
-      expression: "2"
+      expression: >-
+        'platform.starterkit.dev/database-budget' in variables.namespace.?metadata.?labels.orValue({})
+        ? int(variables.namespace.metadata.labels['platform.starterkit.dev/database-budget']) : 2
     - name: existing
       expression: >-
         dyn(resource.List("platform.starterkit.dev/v1alpha1", "postgresdatabases", object.metadata.namespace).items)

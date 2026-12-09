@@ -106,3 +106,19 @@ def test_supply_chain_tools_read_through_the_platform_api(monkeypatch):
         ("GET", "/v1/services/notifications-service/supply-chain", None),
         ("GET", "/v1/components", {"name": "org.apache.commons:commons-text"}),
         ("GET", "/v1/components", {"name": "guava", "version": "31.1-jre"})]
+
+
+def test_relation_graph_tools_ask_the_platform_api_with_the_agents_token(monkeypatch):
+    calls = _mock_platform_api(monkeypatch)
+    mcp_server.what_breaks_if("shop-inventory", ctx=Ctx())
+    mcp_server.what_it_needs("Comprar", ctx=Ctx())
+    mcp_server.diagnose("Comprar", ctx=Ctx())
+    mcp_server.diagnose("shop-orders", "shop", ctx=Ctx())
+    mcp_server.search_catalog("¿quién gestiona el stock?", ctx=Ctx())
+    assert {c[0] for c in calls} == {"marta-claude-token"}
+    assert [(c[1], c[2], c[4]) for c in calls] == [
+        ("GET", "/v1/relation-graph/impact", {"name": "shop-inventory"}),
+        ("GET", "/v1/relation-graph/needs", {"name": "Comprar"}),
+        ("GET", "/v1/relation-graph/diagnosis", {"name": "Comprar"}),
+        ("GET", "/v1/relation-graph/diagnosis", {"name": "shop-orders", "environment": "shop"}),
+        ("GET", "/v1/relation-graph/search", {"q": "¿quién gestiona el stock?"})]

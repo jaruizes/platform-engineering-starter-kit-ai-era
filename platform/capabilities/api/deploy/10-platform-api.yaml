@@ -86,6 +86,14 @@ spec:
               value: http://gitea.platform-system.svc:3000
             - name: SONAR_HOST_URL
               value: http://sonarqube.quality.svc:9000
+            # The relation graph (impact, needs, diagnosis): FalkorDB, rebuilt
+            # from the catalog-info.yaml of every repository every minute.
+            # Without it the graph lives in memory. EMBEDDINGS_API_KEY (Voyage
+            # AI, optional, in platform-agents-model) adds a vector index.
+            - name: FALKORDB_URL
+              value: redis://falkordb.platform-system.svc:6379
+            - name: RELATION_GRAPH_TTL
+              value: "60"
             - name: SONAR_TOKEN
               valueFrom:
                 secretKeyRef:

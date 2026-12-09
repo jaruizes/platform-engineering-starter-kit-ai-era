@@ -1,0 +1,50 @@
+# The event order-paid published by shop-orders (architecture rule AAC-011).
+asyncapi: 3.0.0
+info:
+  title: order-paid
+  version: 1.0.0
+  description: >-
+    Every paid order, with its customer and items.
+    Delivery is at least once: shop-orders writes the event to an outbox in the
+    same transaction as the change and publishes it from there, so consumers
+    (shop-shipments, shop-notifications) must be idempotent (they are, by orderId). Events of one
+    order keep their order (key orderId). A new field is a compatible change;
+    removing or renaming one needs a new topic version.
+servers:
+  environment:
+    host: shop-kafka.env-shop.svc.cluster.local:9092
+    protocol: kafka
+    description: The environment's message broker (MessageBroker shop).
+channels:
+  order-paid:
+    address: order-paid
+    messages:
+      order-paid:
+        $ref: "#/components/messages/order-paid"
+operations:
+  publish:
+    action: send
+    channel:
+      $ref: "#/channels/order-paid"
+components:
+  messages:
+    order-paid:
+      contentType: application/json
+      bindings:
+        kafka:
+          key: {type: string, description: orderId}
+      payload:
+        type: object
+        required: [orderId, email, totalCents, items, paidAt]
+        properties:
+          orderId: {type: string}
+          email: {type: string}
+          totalCents: {type: integer, format: int64}
+          items:
+            type: array
+            items:
+              type: object
+              properties:
+                sku: {type: string}
+                quantity: {type: integer}
+          paidAt: {type: string, format: date-time}

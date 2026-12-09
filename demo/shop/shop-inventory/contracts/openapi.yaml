@@ -1,0 +1,83 @@
+# The external business API of shop-inventory (architecture rule AAC-008).
+# Describe each endpoint here before or together with its implementation.
+openapi: 3.0.3
+info:
+  title: shop-inventory
+  description: Products of the shop and their stock, what can be sold and how many units are left.
+  version: 0.1.0
+paths:
+  /api/products:
+    get:
+      summary: The products for sale and the units left.
+      operationId: listProducts
+      responses:
+        "200":
+          description: The products, by name.
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: "#/components/schemas/Product"}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-inventory-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+  /api/reservations:
+    post:
+      summary: Reserves the units of an order, all lines or none.
+      operationId: reserveStock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ReservationRequest"}
+      responses:
+        "201":
+          description: Reserved, at the current prices.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Reservation"}
+        "400": {description: No lines., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: Unknown product., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: Not enough stock of a product., content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-inventory-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        sku: {type: string, example: MUG-01}
+        name: {type: string}
+        priceCents: {type: integer, format: int64}
+        available: {type: integer}
+    ReservationRequest:
+      type: object
+      required: [orderId, lines]
+      properties:
+        orderId: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            properties:
+              sku: {type: string}
+              quantity: {type: integer, minimum: 1}
+    Reservation:
+      type: object
+      properties:
+        orderId: {type: string}
+        lines: {type: array, items: {$ref: "#/components/schemas/ReservedLine"}}
+    ReservedLine:
+      type: object
+      properties:
+        sku: {type: string}
+        name: {type: string}
+        quantity: {type: integer}
+        unitPriceCents: {type: integer, format: int64}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

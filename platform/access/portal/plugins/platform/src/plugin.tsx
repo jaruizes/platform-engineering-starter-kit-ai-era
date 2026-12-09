@@ -46,6 +46,24 @@ export const serviceSupplyChainCard = EntityCardBlueprint.make({
   },
 });
 
+/**
+ * What breaks if this fails (services, websites and resources) or what a business
+ * feature needs: the platform's relation graph, the same answer as `platformctl
+ * impact`, the platform assistant and the MCP tool what_breaks_if.
+ */
+export const relationGraphCard = EntityCardBlueprint.make({
+  name: 'relation-graph',
+  params: {
+    filter: {
+      $any: [
+        { kind: 'Component', 'spec.type': { $in: ['service', 'website', 'feature'] } },
+        { kind: 'Resource', 'spec.type': { $in: ['database', 'message-broker'] } },
+      ],
+    },
+    loader: () => import('./components/RelationGraphCard').then(m => <m.RelationGraphCard />),
+  },
+});
+
 export const platformPlugin = createFrontendPlugin({
   pluginId: 'platform',
   extensions: [
@@ -55,6 +73,7 @@ export const platformPlugin = createFrontendPlugin({
     platformRequestCard,
     serviceQualityCard,
     serviceSupplyChainCard,
+    relationGraphCard,
   ],
   routes: {
     root: rootRouteRef,

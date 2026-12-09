@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: shop-shipments
+  datasource:
+    # Environment-specific values come from SPRING_DATASOURCE_* variables (DR-010).
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/shop_shipments}
+    username: ${SPRING_DATASOURCE_USERNAME:shop_shipments}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    # Fail fast when the database is down: the caller gets an answer in seconds.
+    hikari:
+      connection-timeout: 3000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    locations: classpath:db/migration
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+
+# Kafka: the platform sets SPRING_KAFKA_BOOTSTRAP_SERVERS from the environment's
+# message broker (messageBroker in deploy/spring-service.yaml).
+spring.kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  consumer:
+    group-id: shop-shipments
+    auto-offset-reset: earliest
+  producer:
+    # Fail fast when the broker is down: the event stays in the outbox and is retried.
+    properties:
+      max.block.ms: 3000
+      request.timeout.ms: 3000
+      delivery.timeout.ms: 5000

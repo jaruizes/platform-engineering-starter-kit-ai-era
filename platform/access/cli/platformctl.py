@@ -26,6 +26,11 @@ whichever you use. You sign in once with the platform's identity provider
     platformctl.py agent status version-upgrade-1a2b3c4d
     platformctl.py supply-chain notifications-service      # SBOM and known vulnerabilities of main
     platformctl.py component commons-text                  # which services of your teams use it
+    platformctl.py impact shop-inventory                   # what breaks if it fails, and who owns it
+    platformctl.py needs Comprar                           # what a business feature or a service needs
+    platformctl.py diagnose Comprar                        # what could be failing, with live state
+    platformctl.py find "¿quién gestiona el stock?"        # pieces of the catalog by what they mean
+    platformctl.py graph [--sync]                          # the relation graph: pieces, features, backend
     platformctl.py ask "¿qué entornos tengo y cuánto cuestan?"   # the platform assistant, in your words
     platformctl.py chat                                    # a conversation with it (/new, /exit)
 
@@ -217,10 +222,10 @@ _CODES = {"bold": "1", "dim": "2", "italic": "3", "red": "31", "green": "32", "y
           "magenta": "35", "cyan": "36", "grey": "90", "chip": "38;5;252;48;5;237", "accent": "38;5;203"}
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
-GOOD = {"ready", "succeeded", "accepted", "approved", "created", "deleted", "proposed", "passed", "true", "ok",
+GOOD = {"up", "ready", "succeeded", "accepted", "approved", "created", "deleted", "proposed", "passed", "true", "ok",
         "synced", "healthy", "running-ok"}
-WAIT = {"running", "pending", "pending_approval", "waiting", "provisioning", "unknown", "false"}
-BAD = {"failed", "denied", "rejected", "error", "expired"}
+WAIT = {"degraded", "running", "pending", "pending_approval", "waiting", "provisioning", "unknown", "false"}
+BAD = {"failed", "denied", "rejected", "error", "expired", "down"}
 
 
 def paint(text: Any, *styles: str) -> str:
@@ -381,6 +386,17 @@ def main(argv: list[str] | None = None) -> None:
     component = commands.add_parser("component", help="Which services of your teams use a library (from their SBOMs)")
     component.add_argument("name", help="name or group:name, for example commons-text")
     component.add_argument("--version")
+    impact = commands.add_parser("impact", help="What breaks if a service, database or broker fails, and who owns it")
+    impact.add_argument("name", help="for example shop-inventory, shop-kafka or shop-orders-db")
+    needs = commands.add_parser("needs", help="What a business feature or a service needs")
+    needs.add_argument("name", help="a feature (Comprar) or a component (shop-orders)")
+    diagnose = commands.add_parser("diagnose", help="What could be failing when a feature or a service gives errors")
+    diagnose.add_argument("name", help="a feature (Comprar) or a component (shop-orders)")
+    diagnose.add_argument("--environment", help="where it runs (default: the one in the catalog)")
+    find = commands.add_parser("find", help="Pieces of the catalog by what they mean (relation graph)")
+    find.add_argument("text", nargs="+")
+    graph = commands.add_parser("graph", help="The relation graph: what it holds and where (FalkorDB)")
+    graph.add_argument("--sync", action="store_true", help="Rebuild it from the catalog now")
     ask = commands.add_parser("ask", help="Ask the platform assistant, in your words (it asks before changing anything)")
     ask.add_argument("question", nargs="+")
     ask.add_argument("--yes", action="store_true", help="Say yes to the changes it proposes without asking")
@@ -435,6 +451,16 @@ def run(args: argparse.Namespace) -> None:
     elif args.command == "component":
         query = urllib.parse.urlencode({"name": args.name, **({"version": args.version} if args.version else {})})
         answer(call("GET", f"/v1/components?{query}"), show_component)
+    elif args.command in ("impact", "needs", "diagnose"):
+        query = {"name": args.name, **({"environment": args.environment} if getattr(args, "environment", None) else {})}
+        path = {"impact": "impact", "needs": "needs", "diagnose": "diagnosis"}[args.command]
+        answer(call("GET", f"/v1/relation-graph/{path}?{urllib.parse.urlencode(query)}"),
+               {"impact": show_impact, "needs": show_needs, "diagnose": show_diagnosis}[args.command])
+    elif args.command == "find":
+        answer(call("GET", f"/v1/relation-graph/search?{urllib.parse.urlencode({'q': ' '.join(args.text)})}"),
+               show_found)
+    elif args.command == "graph":
+        answer(call("GET", "/v1/relation-graph" + ("?sync=true" if args.sync else "")), show_graph)
     elif args.command == "agents":
         answer(call("GET", "/v1/agents"), show_agents)
     elif args.command == "agent" and args.agent_command == "run":
@@ -789,6 +815,92 @@ def show_component(result: dict[str, Any]) -> None:
            for s in result["services"]])
     if result["withoutEvidence"]:
         note(f"Without SBOM yet: {', '.join(result['withoutEvidence'])}")
+
+
+# --- Relation graph -----------------------------------------------------------------------
+
+SEVERITY_TEXT = {"down": "down", "degraded": "degraded", "buffered": "keeps working"}
+
+
+def _label(piece: dict[str, Any]) -> str:
+    return piece.get("title") or piece["name"]
+
+
+def _chain(path: list[str]) -> str:
+    return paint(" → ".join(path), "dim")
+
+
+def severity(level: str) -> str:
+    color = {"down": "red", "degraded": "yellow", "buffered": "cyan"}.get(level, "grey")
+    return f"{paint('●', color)} {paint(SEVERITY_TEXT.get(level, level), color)}"
+
+
+def show_impact(result: dict[str, Any]) -> None:
+    target = result["target"]
+    heading(f"If {_label(target)} fails", " · ".join(filter(None, [target.get("type"), target.get("owner")])))
+    if result["features"]:
+        print()
+        for f in result["features"]:
+            print(f"  {severity(f['severity'])}  {paint(_label(f), 'bold')}  {chip(f.get('owner', ''))}")
+            print(f"     {paint(f['why'], 'dim')}")
+    else:
+        print(f"\n  {paint('No business feature goes down.', 'green')}")
+    if result.get("unaffectedFeatures"):
+        note(f"Keep working: {', '.join(result['unaffectedFeatures'])}")
+    if result["components"]:
+        heading("Affected pieces", "the chain explains why")
+        table(["", "piece", "team", "chain"],
+              [[severity(c["severity"]), paint(c["name"], "bold"), chip(c.get("owner", "")), _chain(c["path"])]
+               for c in result["components"]])
+    if result["teams"]:
+        heading("Who to call")
+        for t in result["teams"]:
+            print(f"  {chip(t['team'])}  {', '.join(t['affected'])}")
+    if target.get("runbook"):
+        hint(f"Runbook: {target['runbook']}")
+
+
+def show_needs(result: dict[str, Any]) -> None:
+    target = result["target"]
+    heading(f"What {_label(target)} needs", f"{len(result['needs'])} pieces")
+    table(["if it fails", "piece", "type", "team", "chain"],
+          [[severity(n["ifItFails"]), paint(n["name"], "bold"), n.get("type", ""), chip(n.get("owner", "")),
+            _chain(n["path"])] for n in result["needs"]])
+
+
+def show_diagnosis(result: dict[str, Any]) -> None:
+    heading(f"Why {_label(result['target'])} could be failing", "the pieces it needs, with their live state")
+    print(f"\n  {paint(result['conclusion'], 'bold')}\n")
+    table(["state", "piece", "verdict", "team", "live"],
+          [[badge(c["state"]), paint(c["name"], "bold"),
+            paint(c["verdict"], "red" if c["verdict"] == "likely cause" else "grey"), chip(c.get("owner", "")),
+            paint(c.get("detail", ""), "dim")] for c in result["candidates"]])
+    causes = [c for c in result["candidates"] if c["verdict"] == "likely cause" and c.get("runbook")]
+    for c in causes:
+        hint(f"Runbook of {c['name']}: {c['runbook']}")
+
+
+def show_found(result: dict[str, Any]) -> None:
+    heading(f"“{result['query']}”", result.get("method", ""))
+    for r in result["results"]:
+        print(f"\n  {paint(_label(r), 'bold')}  {paint(r['kind'], 'grey')}  {chip(r.get('owner', ''))}")
+        if r.get("description"):
+            print(f"    {paint(r['description'], 'dim')}")
+        if r.get("features"):
+            print(f"    {paint('serves', 'grey')} {', '.join(r['features'])}")
+
+
+def show_graph(result: dict[str, Any]) -> None:
+    heading("Relation graph", f"{result['backend']} · {result.get('semanticSearch', '')}")
+    fields([("Synced", ago(result.get("syncedAt"))), ("Relations", result.get("relations")),
+            ("Pieces", ", ".join(f"{v} {k}" for k, v in sorted(result.get("nodes", {}).items())))])
+    if result.get("note"):
+        note(result["note"])
+    if result.get("features"):
+        heading("Business features")
+        for f in result["features"]:
+            print(f"  {paint(f.get('title') or f['name'], 'bold')}  {paint(f.get('description', ''), 'dim')}")
+    hint("platformctl impact <piece> · platformctl diagnose <feature>")
 
 
 def show_agents(agents: list[dict[str, Any]]) -> None:

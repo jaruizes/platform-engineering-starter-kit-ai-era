@@ -45,7 +45,10 @@ mcp = MCPServer(
         "then follow deployment with get_service_status. For an existing read-only REST API use create_api_mcp_adapter to publish an API-to-MCP adapter. "
         "The platform also runs its own agents for a team's repositories (list_platform_agents): document APIs, "
         "upgrade versions, fix known vulnerabilities, review a pull request (focus security for OWASP). Start one with run_platform_agent and follow it with "
-        "get_agent_task; their result is a pull request or a review that a person decides on."
+        "get_agent_task; their result is a pull request or a review that a person decides on. "
+        "For questions about how the systems depend on each other use the relation graph: what_breaks_if "
+        "(what goes down if a piece fails, and which teams to call), diagnose (what could be failing when a "
+        "feature gives errors, with live state), what_it_needs and search_catalog."
     ),
 )
 
@@ -137,6 +140,61 @@ def find_component(name: str, version: str = "", ctx: Context | None = None) -> 
         version: Only this version. Empty for any version.
     """
     return _call(ctx, "GET", "/v1/components", query={"name": name, **({"version": version} if version else {})})
+
+
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
+
+
+@mcp.tool(title="What breaks if this fails", annotations=READ_ONLY)
+def what_breaks_if(name: str, ctx: Context | None = None) -> dict[str, Any]:
+    """What breaks if a piece fails: the business features that go down or get degraded, every affected
+    component with the chain of dependencies that explains it, and the teams that own them. From the
+    platform's relation graph (the catalog of every repository, in FalkorDB).
+
+    down: stops working (synchronous dependency). degraded: keeps answering but gets no new events
+    (asynchronous, through the message broker). buffered: keeps working, its events wait in an outbox.
+
+    Args:
+        name: Service, database, message broker or API, for example shop-inventory or shop-kafka.
+    """
+    return _call(ctx, "GET", "/v1/relation-graph/impact", query={"name": name})
+
+
+@mcp.tool(title="What it needs", annotations=READ_ONLY)
+def what_it_needs(name: str, ctx: Context | None = None) -> dict[str, Any]:
+    """Everything a business feature or a component needs (calls, databases, events, brokers), and how it
+    is affected if each piece fails.
+
+    Args:
+        name: A business feature by its title (Comprar, Seguir mi envío) or a component name.
+    """
+    return _call(ctx, "GET", "/v1/relation-graph/needs", query={"name": name})
+
+
+@mcp.tool(title="Diagnose errors", annotations=READ_ONLY)
+def diagnose(name: str, environment: str = "", ctx: Context | None = None) -> dict[str, Any]:
+    """What could be failing when a business feature or a component gives errors: the pieces it needs,
+    ranked with their live state in the platform (pods running and ready). "likely cause" is down with
+    nothing it needs down; "consequence of X" is down because X is. Live state only in environments of the
+    user's teams.
+
+    Args:
+        name: A business feature (Comprar) or a component (shop-orders).
+        environment: Where it runs. Empty for the environment the catalog says.
+    """
+    return _call(ctx, "GET", "/v1/relation-graph/diagnosis",
+                 query={"name": name, **({"environment": environment} if environment else {})})
+
+
+@mcp.tool(title="Search the catalog by meaning", annotations=READ_ONLY)
+def search_catalog(query: str, ctx: Context | None = None) -> dict[str, Any]:
+    """Finds features, services, databases and events by what they do, in any words (for example "who
+    handles the stock" or "envíos"), with their description, owner team and the features they serve.
+
+    Args:
+        query: What to look for.
+    """
+    return _call(ctx, "GET", "/v1/relation-graph/search", query={"q": query})
 
 
 @mcp.tool(title="Request an environment")

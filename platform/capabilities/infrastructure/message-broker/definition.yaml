@@ -1,0 +1,86 @@
+# Generated from capability.yaml (interface) by the build-platform-capability skill.
+# The label and annotations let the portal and the platform MCP server offer
+# the capability without any code of its own.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: messagebrokers.platform.starterkit.dev
+  labels:
+    platform.starterkit.dev/capability: message-broker
+  annotations:
+    platform.starterkit.dev/title: Message broker (Kafka)
+    platform.starterkit.dev/owner: group:default/platform-team
+    platform.starterkit.dev/stage: experimental
+    platform.starterkit.dev/description: >-
+      Services that publish and consume events (a paid order, a shipment)
+      need a Kafka to test with. Teams run it by hand in docker-compose, each
+      one differently, and agents that test a change cannot get one at all.
+    platform.starterkit.dev/guardrails: >-
+      ["Message brokers can only be created in ephemeral environments (env-* namespaces).",
+       "Each environment can have at most 1 message broker; its services share it.",
+       "Agents can only create small message brokers on their own; medium needs human approval."]
+    platform.starterkit.dev/examples: >-
+      ["I need Kafka for the orders and shipments services in my environment",
+       "Create a message broker with the topics order-paid and shipment-dispatched in shop"]
+    platform.starterkit.dev/cost: '{"small": "0.80", "medium": "2.50"}'
+    platform.starterkit.dev/outputs: >-
+      {"secret": ["bootstrapServers"], "status": ["bootstrapServers", "secretName"]}
+spec:
+  group: platform.starterkit.dev
+  names:
+    kind: MessageBroker
+    plural: messagebrokers
+    shortNames: [mb]
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Size
+          type: string
+          jsonPath: .spec.size
+        - name: Topics
+          type: string
+          jsonPath: .spec.topics
+        - name: Bootstrap
+          type: string
+          jsonPath: .status.bootstrapServers
+        - name: Cost/day
+          type: string
+          jsonPath: .status.estimatedDailyCost
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                size:
+                  type: string
+                  description: Capacity of the broker. Medium has more memory and storage, and costs more.
+                  enum: [small, medium]
+                  default: small
+                topics:
+                  type: string
+                  description: Comma-separated topic names to create, for example order-paid,shipment-dispatched.
+                  pattern: '^([a-z0-9][-a-z0-9._]{0,100}(,[a-z0-9][-a-z0-9._]{0,100})*)?$'
+                  default: ""
+                retentionHours:
+                  type: integer
+                  description: How long the topics keep their messages, in hours (at most one week).
+                  minimum: 1
+                  maximum: 168
+                  default: 72
+            status:
+              type: object
+              properties:
+                bootstrapServers:
+                  type: string
+                  description: In-cluster address of the broker (host:port).
+                secretName:
+                  type: string
+                  description: Secret with bootstrapServers.
+                estimatedDailyCost:
+                  type: string
+                  description: Estimated cost per day, in EUR.

@@ -1,0 +1,26 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-web
+  description: The online shop. Buy products, follow your shipment and read your notices.
+  labels:
+    platform.starterkit.dev/architecture: frontend-angular-v1
+  annotations:
+    platform.starterkit.dev/requested-by: user:default/marta
+    platform.starterkit.dev/template: angular-app
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=shop-web
+    # Where it runs and its runbook: the relation graph uses them to check
+    # its live state and to say what to read when it fails.
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/runbook: http://localhost:3000/platform/shop-web/src/branch/main/README.md
+  tags: [angular, typescript, frontend, storefront]
+spec:
+  type: website
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - component:default/shop-bff
+

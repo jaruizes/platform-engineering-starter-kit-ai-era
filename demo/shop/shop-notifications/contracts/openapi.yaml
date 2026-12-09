@@ -1,0 +1,38 @@
+# The external business API of shop-notifications (architecture rule AAC-008).
+# Describe each endpoint here before or together with its implementation.
+openapi: 3.0.3
+info:
+  title: shop-notifications
+  description: Notices to customers, such as order paid or order on its way.
+  version: 0.1.0
+paths:
+  /api/notices:
+    get:
+      summary: The notices sent to a customer, newest first.
+      operationId: listNotices
+      parameters:
+        - {name: email, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: The notices.
+          content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Notice"}}}}
+        "503":
+          description: A piece this call needs is down; chain names it (for example shop-notifications-db).
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+components:
+  schemas:
+    Notice:
+      type: object
+      properties:
+        orderId: {type: string}
+        kind: {type: string, enum: [ORDER_PAID, SHIPMENT_DISPATCHED]}
+        text: {type: string}
+        at: {type: string, format: date-time}
+    Error:
+      type: object
+      description: An error. When a dependency fails, chain names the failing pieces, root cause last.
+      properties:
+        error: {type: string}
+        reason: {type: string}
+        dependency: {type: string}
+        chain: {type: array, items: {type: string}}

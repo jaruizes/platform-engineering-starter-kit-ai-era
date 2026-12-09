@@ -1,0 +1,88 @@
+# FalkorDB: the graph database of the relation graph (cognitive layer).
+# Only the platform API writes to it and asks it; it rebuilds the graph
+# from the catalog every minute, so it needs no persistent storage.
+# Its browser (port 3000) shows the graph to people: make graph-ui.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: falkordb
+  namespace: platform-system
+  labels:
+    app.kubernetes.io/name: falkordb
+    app.kubernetes.io/part-of: relation-graph
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: falkordb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: falkordb
+        app.kubernetes.io/part-of: relation-graph
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: falkordb
+          image: falkordb/falkordb:${FALKORDB_VERSION}
+          ports:
+            - name: redis
+              containerPort: 6379
+            - name: browser
+              containerPort: 3000
+          readinessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/falkordb/data
+      volumes:
+        - name: data
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: falkordb
+  namespace: platform-system
+  labels:
+    app.kubernetes.io/name: falkordb
+spec:
+  selector:
+    app.kubernetes.io/name: falkordb
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+    - name: browser
+      port: 3000
+      targetPort: browser
+---
+# Only the platform API reaches the database (and the browser, through
+# kubectl port-forward, which is not subject to network policies).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: falkordb
+  namespace: platform-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: falkordb
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: platform-api
+      ports:
+        - port: 6379

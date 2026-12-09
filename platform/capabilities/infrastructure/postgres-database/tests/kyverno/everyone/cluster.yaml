@@ -20,6 +20,13 @@ spec:
       kind: Namespace
       metadata:
         name: default
+    # An environment with a budget of 5 databases approved by the platform team.
+    - apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: env-shop
+        labels:
+          platform.starterkit.dev/database-budget: "5"
     - apiVersion: platform.starterkit.dev/v1alpha1
       kind: PostgresDatabase
       metadata:
@@ -32,5 +39,19 @@ spec:
       metadata:
         name: second
         namespace: env-full
+      spec:
+        size: small
+    - apiVersion: platform.starterkit.dev/v1alpha1
+      kind: PostgresDatabase
+      metadata:
+        name: first
+        namespace: env-shop
+      spec:
+        size: small
+    - apiVersion: platform.starterkit.dev/v1alpha1
+      kind: PostgresDatabase
+      metadata:
+        name: second
+        namespace: env-shop
       spec:
         size: small

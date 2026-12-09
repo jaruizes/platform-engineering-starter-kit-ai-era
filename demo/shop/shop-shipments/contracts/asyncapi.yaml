@@ -1,0 +1,44 @@
+# The event shipment-dispatched published by shop-shipments (architecture rule AAC-011).
+asyncapi: 3.0.0
+info:
+  title: shipment-dispatched
+  version: 1.0.0
+  description: >-
+    Every shipment that leaves the warehouse.
+    Delivery is at least once: shop-shipments writes the event to an outbox in the
+    same transaction as the change and publishes it from there, so consumers
+    (shop-notifications) must be idempotent (they are, by orderId). Events of one
+    order keep their order (key orderId). A new field is a compatible change;
+    removing or renaming one needs a new topic version.
+servers:
+  environment:
+    host: shop-kafka.env-shop.svc.cluster.local:9092
+    protocol: kafka
+    description: The environment's message broker (MessageBroker shop).
+channels:
+  shipment-dispatched:
+    address: shipment-dispatched
+    messages:
+      shipment-dispatched:
+        $ref: "#/components/messages/shipment-dispatched"
+operations:
+  publish:
+    action: send
+    channel:
+      $ref: "#/channels/shipment-dispatched"
+components:
+  messages:
+    shipment-dispatched:
+      contentType: application/json
+      bindings:
+        kafka:
+          key: {type: string, description: orderId}
+      payload:
+        type: object
+        required: [orderId, email, carrier, trackingCode, dispatchedAt]
+        properties:
+          orderId: {type: string}
+          email: {type: string}
+          carrier: {type: string}
+          trackingCode: {type: string}
+          dispatchedAt: {type: string, format: date-time}

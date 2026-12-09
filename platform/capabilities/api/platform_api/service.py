@@ -57,6 +57,7 @@ class Platform:
     sleep: Callable[[float], None] = field(default=time.sleep)
     four_eyes: bool = True              # nobody decides on a request made on their own behalf
     agents: dict[str, platform_agents.PlatformAgent] = field(default_factory=dict)
+    relations: Any = None               # relation_graph.RelationGraph (platform/cognitive/relation-graph)
 
     def _record(self, identity: Identity, action: str, message: str, subject: str, kind: str = "Environment",
                 warning: bool = False) -> None:
@@ -570,3 +571,72 @@ class Platform:
         tasks = [platform_agents.summarize(job, result) for job, result in self.cluster.list_agent_jobs()]
         tasks = [t for t in tasks if authz.can_read(identity, t["team"]) and (agent is None or t["agent"] == agent)]
         return sorted(tasks, key=lambda t: t.get("startedAt") or "", reverse=True)
+
+    # --- Relation graph (cognitive layer) ----------------------------------------------
+    # The catalog is open to everyone, like in the portal: anyone can ask what breaks if
+    # something fails and who owns it. Live state is read only in environments of the
+    # person's teams; elsewhere the answer says it has no live data.
+
+    def _graph(self) -> Any:
+        if self.relations is None:
+            raise NotFound("The relation graph is not enabled in this platform.")
+        return self.relations
+
+    def _ask_graph(self, question: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        from relation_graph import UnknownNode
+
+        try:
+            return question()
+        except UnknownNode as unknown:
+            raise NotFound(str(unknown)) from None
+        except GitServerError as failed:
+            raise GitServerError(f"The catalog could not be read from the Git server: {failed}") from None
+
+    def relation_graph(self, identity: Identity, sync: bool = False) -> dict[str, Any]:
+        graph = self._graph()
+        return self._ask_graph(graph.sync if sync else graph.summary)
+
+    def impact(self, identity: Identity, name: str) -> dict[str, Any]:
+        """What breaks if `name` fails (a component, a resource or an API), and which teams own it."""
+        return self._ask_graph(lambda: self._graph().impact(name))
+
+    def needs(self, identity: Identity, name: str) -> dict[str, Any]:
+        """What a feature or a component needs, and how it is affected if each piece fails."""
+        return self._ask_graph(lambda: self._graph().needs(name))
+
+    def describe_piece(self, identity: Identity, name: str) -> dict[str, Any]:
+        return self._ask_graph(lambda: self._graph().describe(name))
+
+    def search_graph(self, identity: Identity, text: str) -> dict[str, Any]:
+        text = str(text or "").strip()[:300]
+        if not text:
+            raise golden_paths.InvalidRequest("Say what to look for, for example q=stock.")
+        return self._ask_graph(lambda: self._graph().search(text))
+
+    def diagnose(self, identity: Identity, name: str, environment: str | None = None) -> dict[str, Any]:
+        """What could be failing when `name` (a feature or a component) gives errors: the pieces it
+        needs, ranked with their live state in the environment where they run."""
+        if environment:
+            _check_name(environment, "environment")
+        readable: dict[str, bool] = {}
+
+        def can_see(env_name: str) -> bool:
+            if env_name not in readable:
+                env = self.cluster.get_environment(env_name)
+                readable[env_name] = env is not None and authz.can_read(identity, authz.team_of_environment(env))
+            return readable[env_name]
+
+        def live(pieces: list[Any]) -> dict[str, dict[str, Any]]:
+            states: dict[str, dict[str, Any]] = {}
+            for piece in pieces:
+                where = environment or piece.environment
+                if not where or not piece.workload:
+                    states[piece.ref] = {"state": "unknown", "detail": "the catalog does not say where it runs"}
+                elif not can_see(where):
+                    states[piece.ref] = {"state": "unknown",
+                                         "detail": f"environment {where} is not one of your teams' (or does not exist)"}
+                else:
+                    states[piece.ref] = self.cluster.workload_state(f"env-{where}", piece.workload)
+            return states
+
+        return self._ask_graph(lambda: self._graph().diagnose(name, live))

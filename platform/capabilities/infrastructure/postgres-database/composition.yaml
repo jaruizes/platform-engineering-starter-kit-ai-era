@@ -136,8 +136,10 @@ spec:
                           port: postgres
                         initialDelaySeconds: 30
                       resources:
+                        # A small CPU request so several databases fit on a
+                        # small cluster; the limit keeps the size's CPU.
                         requests:
-                          cpu: {{ $size.cpu | quote }}
+                          cpu: 50m
                           memory: {{ $size.memory | quote }}
                         limits:
                           cpu: {{ $size.cpu | quote }}

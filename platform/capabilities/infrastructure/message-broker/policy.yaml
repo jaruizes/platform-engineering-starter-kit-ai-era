@@ -1,0 +1,78 @@
+# Generated from capability.yaml (guardrails) by the build-platform-capability
+# skill. Every message starts with the id of the rule it enforces.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: message-broker-guardrails
+  labels:
+    platform.starterkit.dev/capability: message-broker
+  annotations:
+    policies.kyverno.io/title: Message broker guardrails (everyone)
+    policies.kyverno.io/description: >-
+      GR-1: message brokers only in ephemeral environments. GR-2: at most 1
+      message broker per environment.
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [platform.starterkit.dev]
+        apiVersions: ["*"]
+        operations: [CREATE]
+        resources: [messagebrokers]
+  variables:
+    - name: maxPerEnvironment
+      expression: "1"
+    - name: existing
+      expression: >-
+        dyn(resource.List("platform.starterkit.dev/v1alpha1", "messagebrokers", object.metadata.namespace).items)
+    - name: others
+      # The broker being created is not one of the existing ones.
+      expression: variables.existing.filter(b, b.metadata.name != object.metadata.name)
+  validations:
+    - expression: object.metadata.namespace.startsWith('env-')
+      messageExpression: >-
+        '[GR-1] Message brokers can only be created in ephemeral environments (env-* namespaces), not in ' +
+        object.metadata.namespace + '.'
+    - expression: size(variables.others) < variables.maxPerEnvironment
+      messageExpression: >-
+        '[GR-2] Environment ' + object.metadata.namespace + ' already has a message broker (limit: ' +
+        string(variables.maxPerEnvironment) + ' per environment). Its services share it: add your topics to it.'
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: message-broker-agent-guardrails
+  labels:
+    platform.starterkit.dev/capability: message-broker
+  annotations:
+    policies.kyverno.io/title: Message broker guardrails (agents)
+    policies.kyverno.io/description: >-
+      GR-3: agents only get small message brokers on their own; medium needs
+      human approval.
+spec:
+  validationActions: [Deny]
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [platform.starterkit.dev]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [messagebrokers]
+  matchConditions:
+    - name: requested-by-an-agent
+      # The platform MCP server, or GitOps delivering a service an agent created.
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:platform-system:platform-mcp' ||
+        (request.userInfo.username == 'system:serviceaccount:argocd:argocd-application-controller' &&
+         object.metadata.?annotations[?'platform.starterkit.dev/service-created-by'].orValue('').startsWith('agent:'))
+  validations:
+    - expression: object.spec.?size.orValue('small') == 'small'
+      messageExpression: >-
+        '[GR-3] Human approval required: agents can only create small message brokers on their own, requested ' +
+        object.spec.size + '.'
+      reason: Forbidden

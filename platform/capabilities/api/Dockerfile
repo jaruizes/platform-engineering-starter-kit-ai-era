@@ -5,6 +5,7 @@
 #     --build-context schema=../schema \
 #     --build-context agents=../agents \
 #     --build-context standards=../../cognitive/knowledge/standards \
+#     --build-context relation-graph=../../cognitive/relation-graph \
 #     -t platform-starter-kit/platform-api:dev .
 ARG BASE_IMAGE=python:3.13-slim
 FROM ${BASE_IMAGE}
@@ -23,9 +24,12 @@ COPY --from=agents . /app/agents
 RUN rm -rf /app/agents/runner /app/agents/deploy
 # The engineering standards the assistant reads to answer how things are built.
 COPY --from=standards . /app/standards
+# The relation graph of the cognitive layer (impact, needs, diagnosis), on FalkorDB.
+COPY --from=relation-graph relation_graph /app/lib/relation_graph
 ENV GOLDEN_PATHS_DIR=/app/golden-paths \
     CAPABILITY_SCHEMA=/app/schema/capability-definition.schema.json \
     AGENTS_DIR=/app/agents \
-    STANDARDS_DIR=/app/standards
+    STANDARDS_DIR=/app/standards \
+    PYTHONPATH=/app/lib
 USER 10001
 CMD ["platform-api"]

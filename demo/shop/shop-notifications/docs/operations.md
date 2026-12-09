@@ -1,0 +1,47 @@
+# Operations
+
+## Build and test
+
+```bash
+./mvnw verify   # unit tests, architecture rules (ArchUnit) and integration tests
+```
+
+Integration tests start PostgreSQL with Testcontainers, so Docker must be running.
+
+## Delivery
+
+Every push to `main` runs `.gitea/workflows/deliver.yaml`: tests,
+architecture rules, the quality gate, SonarQube, the SBOM and its
+vulnerability scan (supply chain gate), and then the image. The pipeline
+writes the image into `deploy/` and Argo CD applies it to the environment.
+The gates are described in [quality governance](/docs/default/component/engineering-standards/common/quality-governance/).
+
+## Runtime
+
+| What | Where |
+|---|---|
+| Health (liveness and readiness probes) | `/actuator/health` |
+| Information | `/actuator/info` |
+| OpenAPI | `/v3/api-docs` |
+| Logs | Structured (ECS JSON) on the console |
+| Database | PostgreSQL `shop_notifications`, created with the environment |
+
+## If it fails
+
+**What breaks.** Customers get their notices late (Recibir avisos is down); buying and shipping keep working.
+
+**How it shows.** The BFF answers 503 on `/api/notices`.
+
+Ask the platform, from any channel, before guessing:
+
+```bash
+platformctl impact shop-notifications          # what breaks if it fails, and who to call
+platformctl diagnose <feature>  # for example comprar: which piece is failing now
+```
+
+The same questions work from Claude Code (MCP tools `what_breaks_if` and
+`diagnose`) and on its page in the portal ("What breaks if this fails").
+
+**Recover.** Look at its pods and logs (`get_service_status` of the platform
+MCP server, or `kubectl -n env-shop logs deploy/shop-notifications`). If it is its database, check `shop-notifications-db-postgres` in the same namespace.
+In the demo, `make shop-fix PIECE=shop-notifications` brings it back.

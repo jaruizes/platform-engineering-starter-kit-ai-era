@@ -1,0 +1,53 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-bff
+  description: Backend for the shop's web, one API for the storefront over the shop's services.
+  # The architecture (and version) this service follows: agents read its rules
+  # with platform.get-standards-for-entity before changing it.
+  labels:
+    platform.starterkit.dev/architecture: backend-spring-v2
+  annotations:
+    platform.starterkit.dev/requested-by: user:default/marta
+    platform.starterkit.dev/template: spring-service
+    # Its documentation (mkdocs.yml and docs/), built by the portal.
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=shop-bff
+    # Where it runs and its runbook: the relation graph uses them to check
+    # its live state and to say what to read when it fails.
+    platform.starterkit.dev/environment: shop
+    platform.starterkit.dev/runbook: http://localhost:3000/platform/shop-bff/src/branch/main/docs/operations.md
+    # Tracking falls back to the order alone when shop-shipments fails.
+    platform.starterkit.dev/optional-dependencies: api:default/shop-shipments-api
+  tags: [java, spring-boot, bff, storefront, tienda]
+  links:
+    - url: http://localhost:7007/docs/default/component/engineering-standards/backend-spring-v2/architecture-rules/
+      title: Architecture rules (backend v2)
+      icon: docs
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  dependsOn:
+    - airesource:default/backend-spring-v2
+  providesApis:
+    - api:default/shop-bff-api
+  consumesApis:
+    - api:default/shop-inventory-api
+    - api:default/shop-orders-api
+    - api:default/shop-shipments-api
+    - api:default/shop-notifications-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: shop-bff-api
+  description: The storefront's API for products, checkout, tracking and notices.
+spec:
+  type: openapi
+  lifecycle: experimental
+  owner: group:default/checkout
+  system: shop
+  definition:
+    $text: ./contracts/openapi.yaml

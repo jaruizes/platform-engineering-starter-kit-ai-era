@@ -178,6 +178,15 @@ export class PlatformApiClient {
     );
   }
 
+  /** The relation graph: what breaks if a piece fails (impact) or what a feature needs (needs). */
+  relationGraph(token: string, question: 'impact' | 'needs', name: string) {
+    return this.call<Record<string, unknown>>(
+      'GET',
+      `/v1/relation-graph/${question}?name=${encodeURIComponent(name)}`,
+      token,
+    );
+  }
+
   overview(token: string) {
     return this.call<Record<string, unknown>>('GET', '/v1/overview', token);
   }
