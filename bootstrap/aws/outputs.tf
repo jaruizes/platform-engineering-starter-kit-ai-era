@@ -8,7 +8,7 @@ output "public_host" {
 }
 
 output "image_registry" {
-  description = "Where make aws-up pushes the images."
+  description = "Where make up pushes the images."
   value       = split("/", aws_ecr_repository.images["portal"].repository_url)[0]
 }
 

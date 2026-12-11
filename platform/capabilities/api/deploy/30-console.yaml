@@ -23,7 +23,7 @@ spec:
       containers:
         - name: platform
           image: platform-starter-kit/platform-api:dev
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           command: [platform-console]
           env:
             - name: PORT

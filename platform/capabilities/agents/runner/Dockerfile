@@ -1,5 +1,5 @@
 # The runner of the platform agents: one Kubernetes Job per task. Build it
-# with the agent definitions (deploy/install.sh does this):
+# with the agent definitions (bootstrap/install.sh does this):
 #   docker build --build-context agents=.. -t platform-starter-kit/platform-agent:dev .
 ARG BASE_IMAGE=python:3.13-slim
 FROM ${BASE_IMAGE}

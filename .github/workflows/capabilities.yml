@@ -4,9 +4,9 @@
 # team has reviewed its TRACEABILITY.md.
 name: Platform capabilities
 
+# The acceptance tests need the platform running on AWS (make up): run them
+# from a workstation with platform/capabilities/tools/check.sh NAME.
 on:
-  # The acceptance tests (a whole platform in a cluster) run only by hand:
-  # Actions > Platform capabilities > Run workflow.
   workflow_dispatch:
   pull_request:
     paths:
@@ -14,8 +14,8 @@ on:
       - platform/governance/policies/**
       - platform/integrations/crossplane/**
       - platform/access/mcp/**
-      - deploy/local/**
-      - deploy/install.sh
+      - bootstrap/install.sh
+      - bootstrap/versions.env
       - .github/workflows/capabilities.yml
   push:
     branches: [main]
@@ -40,7 +40,7 @@ jobs:
           go-version: stable
       - name: Install the tools
         run: |
-          source deploy/local/versions.env
+          source bootstrap/versions.env
           pip install -r platform/capabilities/requirements.txt
           go install "github.com/crossplane/cli/v2/cmd/crossplane@${CROSSPLANE_CLI_VERSION}"
           curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_CLI_VERSION}/kyverno-cli_${KYVERNO_CLI_VERSION}_linux_x86_64.tar.gz" \
@@ -56,40 +56,3 @@ jobs:
           done
           exit $failed
 
-  acceptance:
-    name: Acceptance tests in a local platform
-    if: github.event_name == 'workflow_dispatch'
-    needs: checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-      - name: Install the tools
-        run: |
-          source deploy/local/versions.env
-          pip install -r platform/capabilities/requirements.txt
-          go install "github.com/crossplane/cli/v2/cmd/crossplane@${CROSSPLANE_CLI_VERSION}"
-          curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_CLI_VERSION}/kyverno-cli_${KYVERNO_CLI_VERSION}_linux_x86_64.tar.gz" \
-            | tar xz -C /usr/local/bin kyverno
-          curl -sSL https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
-      - name: Create the platform (without the portal or delivery)
-        run: PORTAL=false DELIVERY=false make up
-      - name: Run the acceptance tests, as a person and as an agent
-        run: |
-          failed=0
-          for definition in platform/capabilities/infrastructure/*/capability.yaml; do
-            name="$(basename "$(dirname "$definition")")"
-            platform/capabilities/tools/check.sh "$name" || failed=1
-          done
-          exit $failed
-      - name: Keep the traceability matrices
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: traceability
-          path: platform/capabilities/infrastructure/*/TRACEABILITY.md

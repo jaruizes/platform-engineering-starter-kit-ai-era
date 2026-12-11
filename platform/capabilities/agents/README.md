@@ -92,13 +92,13 @@ kubectl -n platform-agents create secret generic platform-agents-model \
   --from-literal=ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-On AWS, `AGENTS_MODEL_PROVIDER=bedrock make aws-up` uses Amazon Bedrock in
+On AWS, `AGENTS_MODEL_PROVIDER=bedrock make up` uses Amazon Bedrock in
 `AWS_REGION` instead; the `platform-agent` service account then needs an IAM
 role that may invoke the model (EKS Pod Identity or IRSA). Without model
 access the agents are still offered, and each task fails saying what to do.
 
 The platform assistant (`platformctl ask` and `chat`) uses the same access
-from the platform API: `deploy/install.sh` copies the secret to
+from the platform API: `bootstrap/install.sh` copies the secret to
 `platform-system`. With a key added later, copy it and restart the API:
 
 ```bash

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # What you need to use the platform, read from the cluster: where to open
 # each part, who to sign in as and with which password, how to connect an
-# agent and the terminal, and the administrator accounts. make up and
-# make aws-up print it at the end; make info prints it again at any time.
+# agent and the terminal, and the administrator accounts. make up prints it
+# at the end; make info prints it again at any time.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,18 +21,17 @@ read_secret() {  # namespace secret key
 }
 
 if ! kubectl get namespace "$NS" >/dev/null 2>&1; then
-  echo "No platform in the current kubectl context ($(kubectl config current-context 2>/dev/null || echo none)). Run make up or make aws-up." >&2
+  echo "No platform in the current kubectl context ($(kubectl config current-context 2>/dev/null || echo none)). Run make up." >&2
   exit 1
 fi
 
 # Where the platform is published (install.sh records it).
 base="$(kubectl -n "$NS" get configmap platform-access -o jsonpath='{.data.baseUrl}' 2>/dev/null)"
-base="${base:-http://localhost}"
+[[ -n "$base" ]] || { echo "The platform has no public address yet (configmap platform-access): run make up." >&2; exit 1; }
 ca=""
-aws_state="$ROOT/deploy/aws"/.state   # created by make aws-up
+aws_state="$ROOT/bootstrap/aws"/.state   # created by make up
 [[ "$base" == https://* && -f "$aws_state/ca.pem" ]] && ca="$aws_state/ca.pem"
-where="local (k3d)"
-[[ "$base" != http://localhost ]] && where="${base#*://}"
+where="${base#*://}"
 
 people_password="$(read_secret "$NS" identity-demo password)"
 keycloak_admin="$(read_secret "$NS" keycloak-admin password)"
@@ -68,11 +67,7 @@ row "SonarQube" "kubectl -n quality port-forward svc/sonarqube 9000:9000, then h
   && note "  sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain $ca"
 
 section "3. Connect your agent (Claude Code)"
-if [[ "$base" == http://localhost ]]; then
-  note "This folder's .mcp.json already has both servers: open claude here. From another folder:"
-else
-  note "Local scope: it takes precedence over this folder's .mcp.json; make aws-down removes it."
-fi
+note "Local scope: it takes precedence over this folder's .mcp.json; make down removes it."
 printf '    claude mcp add --scope local --transport http --client-id claude-code --callback-port 33418 \\\n'
 printf '      platform %s:8081/mcp\n' "$base"
 printf '    claude mcp add --scope local --transport http portal %s:7007/api/mcp-actions/v1/context \\\n' "$base"
@@ -81,10 +76,8 @@ printf '      --header "Authorization: Bearer %s"\n' "${portal_mcp_token:-<porta
 note "The platform server opens the Keycloak sign-in on first use: sign in as a person of step 1."
 
 section "4. Use the terminal (platformctl)"
-if [[ "$base" != http://localhost ]]; then
-  printf '    export PLATFORM_API_URL=%s:8083 PLATFORM_ISSUER=%s:8180/realms/platform%s\n' \
-    "$base" "$base" "${ca:+ SSL_CERT_FILE=$ca}"
-fi
+printf '    export PLATFORM_API_URL=%s:8083 PLATFORM_ISSUER=%s:8180/realms/platform%s\n' \
+  "$base" "$base" "${ca:+ SSL_CERT_FILE=$ca}"
 printf '    platform/access/cli/platformctl.py login\n'
 printf '    platform/access/cli/platformctl.py whoami\n'
 note "Every command, with examples: demo/platformctl.md"
@@ -107,5 +100,5 @@ section "Next"
 row "The demo, step by step" "demo/README.md"
 row "Before every demo" "make demo-reset"
 row "This summary again" "make info"
-[[ "$base" != http://localhost ]] && row "When you are done" "make aws-down" || row "When you are done" "make down"
+row "When you are done" "make down"
 echo

@@ -476,7 +476,7 @@ const ActivityFeed = ({ activity, empty }: { activity: Activity[]; empty: string
   );
 };
 
-/** The platform's public URLs: same host as the portal, the ports of deploy/install.sh. */
+/** The platform's public URLs: same host as the portal, the ports of bootstrap/install.sh. */
 const usePublicUrls = () => {
   const config = useApi(configApiRef);
   const base = new URL(config.getString('app.baseUrl'));

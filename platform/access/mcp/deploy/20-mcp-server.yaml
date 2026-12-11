@@ -33,7 +33,7 @@ spec:
       containers:
         - name: platform
           image: platform-starter-kit/platform-mcp:dev
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           command: [platform-mcp]
           env:
             - name: PORT

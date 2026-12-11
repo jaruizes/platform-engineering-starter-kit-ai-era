@@ -19,14 +19,14 @@ jobs:
         run: |
           pip install -e 'platform/capabilities/api[test]' -e 'platform/access/mcp[test]' -e 'platform/capabilities/agents/runner[test]' -r platform/capabilities/requirements.txt
       - name: Check repository structure and client adapters
-        run: python3 deploy/check-repository.py
+        run: python3 bootstrap/check-repository.py
       - name: Run unit tests
         run: make test
       - name: Validate capability contracts
         run: python3 platform/capabilities/tools/capctl.py validate
       - name: Policy tests of the guardrails
         run: |
-          source deploy/local/versions.env
+          source bootstrap/versions.env
           curl -sSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_CLI_VERSION}/kyverno-cli_${KYVERNO_CLI_VERSION}_linux_x86_64.tar.gz" \
             | sudo tar xz -C /usr/local/bin kyverno
           make policies

@@ -1,4 +1,5 @@
-# Configuration of the portal as it runs in the local cluster (make up).
+# Configuration of the portal (make up). Its http://localhost:<port> addresses are
+# rewritten to the load balancer address when the portal starts.
 # The title, the organization name, the logos and the texts of the portal are
 # in branding/branding.yaml, merged over this file.
 app:

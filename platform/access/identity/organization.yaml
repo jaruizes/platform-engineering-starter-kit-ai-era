@@ -4,7 +4,7 @@
 #   - the portal catalog (platform/access/portal/catalog/org.yaml): Group and
 #     User entities, so the portal resolves each sign-in to its catalog user.
 # After changing it, run:  python3 platform/access/identity/sync-organization.py
-# (deploy/check-repository.py fails if the two drift apart).
+# (bootstrap/check-repository.py fails if the two drift apart).
 #
 # Roles: every person is a developer of their teams (requests and reads what
 # belongs to them). An approver also decides on agents' requests of their

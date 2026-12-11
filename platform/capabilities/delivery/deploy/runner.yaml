@@ -52,7 +52,7 @@ spec:
       containers:
         - name: runner
           image: platform-starter-kit/ci-runner:dev
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           env:
             - name: GITEA_URL
               value: http://gitea.platform-system.svc:3000

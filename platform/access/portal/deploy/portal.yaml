@@ -82,7 +82,7 @@ spec:
       containers:
         - name: portal
           image: platform-starter-kit/portal:dev
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           env:
             # Where people reach the portal. Off localhost, the start script
             # rewrites the local addresses of its configuration and catalog.

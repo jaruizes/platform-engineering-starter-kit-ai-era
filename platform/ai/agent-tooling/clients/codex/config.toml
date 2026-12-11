@@ -1,4 +1,4 @@
-# Local demo endpoints. For AWS, set the public URLs printed by make aws-up.
+# Placeholder endpoints: set the public URLs printed by make info.
 # The platform server needs a token of the codex client, for the person
 # who signs in:  platform/access/cli/platformctl.py login --client codex
 #                export PLATFORM_TOKEN="$(platform/access/cli/platformctl.py token --client codex)"

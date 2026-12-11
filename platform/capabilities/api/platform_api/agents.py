@@ -196,7 +196,7 @@ def job_manifest(agent: PlatformAgent, task_id: str, values: dict[str, Any], tea
                     "securityContext": {"runAsNonRoot": True, "seccompProfile": {"type": "RuntimeDefault"}},
                     "containers": [{
                         "name": "agent", "image": image,
-                        "imagePullPolicy": os.environ.get("AGENT_IMAGE_PULL_POLICY", "Never"),
+                        "imagePullPolicy": os.environ.get("AGENT_IMAGE_PULL_POLICY", "IfNotPresent"),
                         "env": env,
                         # Model access: ANTHROPIC_API_KEY (or MODEL_PROVIDER=bedrock, AWS_REGION, AGENT_MODEL).
                         "envFrom": [{"secretRef": {"name": "platform-agents-model", "optional": True}}],

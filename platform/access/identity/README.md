@@ -28,7 +28,7 @@ the next refresh.
 
 ## The sample organization
 
-[`organization.yaml`](organization.yaml) is the one place for teams, people and roles. [`sync-organization.py`](sync-organization.py) writes it into the realm (groups and users; clients are left as they are) and into the portal catalog ([`org.yaml`](../portal/catalog/org.yaml)), so every sign-in resolves to a catalog user with the same teams. `python3 deploy/check-repository.py` fails if they drift apart.
+[`organization.yaml`](organization.yaml) is the one place for teams, people and roles. [`sync-organization.py`](sync-organization.py) writes it into the realm (groups and users; clients are left as they are) and into the portal catalog ([`org.yaml`](../portal/catalog/org.yaml)), so every sign-in resolves to a catalog user with the same teams. `python3 bootstrap/check-repository.py` fails if they drift apart.
 
 ```bash
 python3 platform/access/identity/sync-organization.py
@@ -36,17 +36,17 @@ python3 platform/access/identity/sync-organization.py
 
 ## Run it
 
-`make up` deploys it ([`deploy/keycloak.yaml`](deploy/keycloak.yaml)) on
-<http://localhost:8180> and imports [`realm/platform-realm.json`](realm/platform-realm.json)
+`make up` deploys it ([`deploy/keycloak.yaml`](deploy/keycloak.yaml)) on port
+8180 of the platform load balancer and imports [`realm/platform-realm.json`](realm/platform-realm.json)
 on every start (development mode, with its embedded database: sessions do not
 survive a restart). Secrets in `platform-system`: `keycloak-admin` (the `admin`
 console user), `identity-demo` (password of the sample people), `portal-oidc-client`
 (the portal's client secret, shared with the portal), `ci-agent-client` and
 `capability-tests-client`. `PORTAL_URL` is where people reach the portal
-(`http://localhost:7007`; on AWS, the load balancer).
+(port 7007 of the load balancer).
 
 The issuer people, agents and the platform API agree on is the public address
-(`KC_HOSTNAME`, `http://localhost:8180/realms/platform` locally); pods reach
+(`KC_HOSTNAME`, `https://<host>:8180/realms/platform`); pods reach
 Keycloak inside the cluster and still get tokens for that issuer.
 
 ## In a customer

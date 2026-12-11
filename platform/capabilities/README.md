@@ -23,7 +23,7 @@ Every capability has a folder here, and its form in the portal's Self Service
 
 A card the platform does not offer yet only records the request (`debug:log`)
 and is tagged `coming-soon`; Self Service shows it with a dashed border and the
-tag as a badge. `deploy/check-repository.py` checks both rules.
+tag as a badge. `bootstrap/check-repository.py` checks both rules.
 
 ## The definition
 
@@ -76,7 +76,7 @@ make capability NAME=postgres-database   # platform/capabilities/tools/check.sh 
 
 CI runs steps 1 to 3 on every pull request ([`.github/workflows/capabilities.yml`](../../.github/workflows/capabilities.yml)); the acceptance tests, in a local platform without the portal, run by hand (Actions > Platform capabilities > Run workflow) because they take several minutes.
 
-Tools: Python 3.12 with [`requirements.txt`](requirements.txt), the [Crossplane CLI](https://docs.crossplane.io/latest/cli/) and the [Kyverno CLI](https://kyverno.io/docs/kyverno-cli/), in the versions of [`versions.env`](../../deploy/local/versions.env).
+Tools: Python 3.12 with [`requirements.txt`](requirements.txt), the [Crossplane CLI](https://docs.crossplane.io/latest/cli/) and the [Kyverno CLI](https://kyverno.io/docs/kyverno-cli/), in the versions of [`versions.env`](../../bootstrap/versions.env).
 
 ## How people and agents use a capability
 

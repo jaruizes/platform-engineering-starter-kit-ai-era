@@ -1,7 +1,7 @@
 # The platform on AWS: a VPC, an EKS cluster that runs the control plane and
 # the portal, a registry for their images, and one Application Load Balancer
 # with HTTPS in front of them. Created and destroyed for each demo with
-# make aws-up and make aws-down.
+# make up and make down.
 
 data "aws_availability_zones" "available" {
   filter {
@@ -62,7 +62,7 @@ module "eks" {
   # kubectl and helm from the allowed addresses only.
   endpoint_public_access       = true
   endpoint_public_access_cidrs = var.allowed_cidrs
-  # Whoever runs make aws-up administers the cluster.
+  # Whoever runs make up administers the cluster.
   enable_cluster_creator_admin_permissions = true
   # Pods get AWS permissions with EKS Pod Identity, not IRSA.
   enable_irsa = false
@@ -137,7 +137,7 @@ resource "aws_ecr_repository" "images" {
 
   name                 = "${var.name}/${each.key}"
   image_tag_mutability = "MUTABLE"
-  # make aws-down removes them with their images.
+  # make down removes them with their images.
   force_delete = true
 }
 

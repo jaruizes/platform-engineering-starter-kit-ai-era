@@ -8,7 +8,7 @@ The Keycloak window where people type their user and password has the same look 
 | [`login/brand-login.css`](login/brand-login.css) | The layout: illustration on the left and form on the right on wide screens; only the form in the narrow window the portal opens |
 | [`build.sh`](build.sh) | Writes the theme from the branding folder: `brand.css` (colors, font, logo, illustration) and the texts (`loginAccountTitle`, `doLogIn`, field labels) in English and Spanish |
 
-`deploy/install.sh` runs `build.sh BRANDING_DIR <dir>`, stores the result in the ConfigMaps `keycloak-theme` and `keycloak-theme-resources`, and [the Keycloak deployment](../deploy/keycloak.yaml) mounts them as the theme `brand`, which the realm uses as `loginTheme`. The realm offers Spanish and English; Keycloak follows the browser for its own messages (errors, other screens), and the branding texts are the same in both.
+`bootstrap/install.sh` runs `build.sh BRANDING_DIR <dir>`, stores the result in the ConfigMaps `keycloak-theme` and `keycloak-theme-resources`, and [the Keycloak deployment](../deploy/keycloak.yaml) mounts them as the theme `brand`, which the realm uses as `loginTheme`. The realm offers Spanish and English; Keycloak follows the browser for its own messages (errors, other screens), and the branding texts are the same in both.
 
 The branding keys it reads: `app.title`, `app.branding.logo`, `app.branding.theme.primary`, `.dark`, `.fontFamily` and `app.branding.signIn.illustration`, `.title`, `.button`, `.username`, `.password`.
 

@@ -240,7 +240,7 @@ What increment 0 built, and what it left for later:
 
 | Part | Where | What it does |
 |---|---|---|
-| Keycloak | [`platform/access/identity/`](../platform/access/identity/README.md) | Realm `platform`: teams as groups, roles, Ana, Marta and Luis, one client per agent type (`claude-code`, `gemini-cli`, `codex`), `platformctl` for people, and the autonomous agents `ci-agent` (checkout) and `capability-tests`. Deployed by `make up` (port 8180) and `make aws-up` |
+| Keycloak | [`platform/access/identity/`](../platform/access/identity/README.md) | Realm `platform`: teams as groups, roles, Ana, Marta and Luis, one client per agent type (`claude-code`, `gemini-cli`, `codex`), `platformctl` for people, and the autonomous agents `ci-agent` (checkout) and `capability-tests`. Deployed by `make up` (port 8180) |
 | Authentication | [`identity.py`](../platform/capabilities/api/platform_api/identity.py) | The platform API validates every token (JWKS, issuer, audience `platform`, expiry) and builds the identity: person, agent for a person, or autonomous agent; with the `act` chain when there is one |
 | Authorization | [`authorization.py`](../platform/capabilities/api/platform_api/authorization.py) | Team scope on reads and writes, delete rule, proposals only by people of platform-team. Every operation of the API, including the ones moved from the MCP server: environments, deploy, capabilities, delivery and quality status, approval status |
 | MCP server | [`mcp_server.py`](../platform/access/mcp/platform_mcp/mcp_server.py) | OAuth 2.1 resource server: `401` with the protected resource metadata, then forwards the agent's token to the platform API. No Kubernetes access and no decisions of its own; new `whoami` tool |
@@ -598,7 +598,7 @@ Three increments, each usable on its own. **All three are implemented.**
 | Increment | Scope | Repository areas | Estimate |
 |---|---|---|---|
 | **0. Platform API, channel-independent** (done) | Extract the core from the MCP server package into a platform API; render code Golden Paths and create repositories without the Backstage scaffolder; move capability proposals and approvals into it; MCP server and console become adapters; Backstage templates call the API. Prerequisite for authorization in one place and for zero-UI | New `platform/capabilities/api/`, `platform/access/mcp/`, `platform/access/portal/plugins/`, Golden Path templates | 4–6 days |
-| **A. Agents with identity** (done) | Keycloak with the demo realm (local and AWS); OAuth resource server on the platform MCP server; token validation and the authorization model in the platform API (team scope on reads and writes, delete rule); `team-membership` Kyverno policy with tests; new annotations; `ci-agent` for `make demo-agent` | New `platform/access/identity/` (Keycloak deployment and realm export), `platform/capabilities/api/`, `platform/governance/policies/`, `deploy/install.sh`, `deploy/local`, `deploy/aws`, `.mcp.json` and client adapters | 6–8 days |
+| **A. Agents with identity** (done) | Keycloak with the demo realm (local and AWS); OAuth resource server on the platform MCP server; token validation and the authorization model in the platform API (team scope on reads and writes, delete rule); `team-membership` Kyverno policy with tests; new annotations; `ci-agent` for `make demo-agent` | New `platform/access/identity/` (Keycloak deployment and realm export), `platform/capabilities/api/`, `platform/governance/policies/`, `bootstrap/install.sh`, `bootstrap/aws` (and the former local mode), `.mcp.json` and client adapters | 6–8 days |
 | **B. People with identity** (done) | Backstage OIDC sign-in, forwarding the person's token; approval rules (role and four eyes); read-only console; catalog card and AI Platform page with *on behalf of*; documentation and demo script | `platform/access/portal/`, `platform/capabilities/api/platform_api/console.py`, `demo/`, `README.md` | About 4 days |
 
 The estimates are for one person working with an agent, without a prototype.
@@ -612,7 +612,7 @@ Out of scope for this component's MVP:
 - Organization sync from Keycloak into the catalog.
 - OAuth and team scope on the portal MCP server.
 
-Checks to keep green: `python3 deploy/check-repository.py`, `make test`, the Kyverno policy tests, and the demo acts on `make up` and `make aws-up`, including with `PORTAL=false`. The Kyverno policy tests run with `make policies`.
+Checks to keep green: `python3 bootstrap/check-repository.py`, `make test`, the Kyverno policy tests, and the demo acts on `make up` (AWS), including with `PORTAL=false`. The Kyverno policy tests run with `make policies`.
 
 ---
 
@@ -624,7 +624,7 @@ Checks to keep green: `python3 deploy/check-repository.py`, `make test`, the Kyv
 - **`act` claim in Keycloak.** Standard token exchange is available in recent Keycloak versions (26.2 and later). Whether it emits the `act` claim for delegation has to be validated with the version used. If it does not, the agent platform can pass the chain and the platform API records it, with less assurance.
 - **Client registration.** Increment A pre-creates one client per agent type (`claude-code` with callback port 33418, `gemini-cli`, `codex`). To be validated on a live run with the client versions used in the demo; dynamic client registration stays an option.
 - **Codex and OAuth.** Codex sends a token from `PLATFORM_TOKEN` (`platformctl login --client codex`, 1-hour tokens) because it is not configured with a pre-registered OAuth client. When it supports one, it signs in like Claude Code.
-- **Issuer and hostnames.** The browser and the cluster must see the same Keycloak issuer URL (locally `localhost`, on AWS the load balancer with the demo CA), or tokens will not validate.
+- **Issuer and hostnames.** The browser and the cluster must see the same Keycloak issuer URL (the load balancer with the demo CA), or tokens will not validate.
 - ~~**Four eyes always or configurable.**~~ Solved in increment B: on by default, `APPROVALS_FOUR_EYES=false` in the platform API turns it off.
 - **Portal sessions and token lifetime.** The portal gets the person's access token from its Keycloak session at the moment of each action, so a 5-minute token is enough. Keycloak in development mode keeps no sessions across restarts; a production setup uses its database.
 - **Immediate revocation.** Short-lived tokens give revocation within minutes. Token introspection in the platform API would make it immediate at the cost of one call to Keycloak per request.

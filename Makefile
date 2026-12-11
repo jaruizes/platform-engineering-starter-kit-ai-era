@@ -5,20 +5,17 @@ PYTHON ?= python3
 help: ## Show the available commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[1m%-12s\033[0m %s\n", $$1, $$2}'
 
-up: ## Create the local platform (k3d, Crossplane, Kyverno, MCP server, console, portal)
-	@deploy/local/up.sh
+up: ## Create the platform on AWS (EKS with OpenTofu, then the platform). AWS credentials in environment variables
+	@bootstrap/aws/up.sh
 
-down: ## Delete the local platform
-	@deploy/local/down.sh
-
-aws-up: ## Create the platform on AWS for a demo (AWS credentials in environment variables)
-	@deploy/aws/up.sh
+down: ## Delete the platform on AWS
+	@bootstrap/aws/down.sh
 
 info: ## Show where to open the platform, who to sign in as (with passwords) and how to connect agents
-	@deploy/summary.sh
+	@bootstrap/summary.sh
 
-aws-down: ## Delete the platform on AWS
-	@deploy/aws/down.sh
+check: ## Check repository structure, shell/Python syntax and agent client adapters (no cluster needed)
+	@$(PYTHON) bootstrap/check-repository.py
 
 demo-developer: ## Act 1: a developer requests an environment and deploys a service
 	kubectl apply -f demo/manifests/developer/environment.yaml
@@ -71,7 +68,7 @@ capabilities: ## List the platform capabilities installed in the cluster
 	@kubectl get xrd -l platform.starterkit.dev/capability \
 	  -L platform.starterkit.dev/capability
 
-sonar-up: ## Reapply SonarQube manifests (it is installed by default with make up / make aws-up)
+sonar-up: ## Reapply SonarQube manifests (make up installs it)
 	@platform/capabilities/quality/runtime/install.sh
 
 sonar-down: ## Remove SonarQube and its data from the current cluster
@@ -95,4 +92,4 @@ test: ## Run the unit tests of the platform API, MCP server, console, relation g
 	PYTHONPATH=platform/capabilities/agents/runner $(PYTHON) -m pytest -q platform/capabilities/agents/runner/tests
 	PYTHONPATH=platform/capabilities/golden-paths/api-mcp-adapter/skeleton $(PYTHON) -m pytest -q platform/capabilities/golden-paths/api-mcp-adapter/skeleton/tests demo/tests
 
-.PHONY: help up down aws-up aws-down info demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test shop-up shop-status shop-break shop-fix shop-open shop-down graph-ui
+.PHONY: help up down info check demo-developer demo-agent demo-reset status capability policies capabilities sonar-up sonar-down demo-quality demo-spring-e2e test shop-up shop-status shop-break shop-fix shop-open shop-down graph-ui

@@ -4,26 +4,24 @@
 # (Keycloak), platform API, platform MCP server, console, Git server, delivery
 # pipeline (Gitea Actions runner and Argo CD) and developer portal.
 #
-# The same for every way of running the kit. deploy/local/up.sh runs it on
-# a k3d cluster and deploy/aws/up.sh on Amazon EKS, with these settings:
+# bootstrap/aws/up.sh runs it on Amazon EKS once OpenTofu has created the
+# infrastructure, with these settings (all required unless a default is given):
 #
 #   PUBLIC_HOST, PUBLIC_SCHEME  where people and agents reach the platform
-#                               (default localhost and http). Every
+#                               (the load balancer, https). Every
 #                               http://localhost:<port> in the manifests and
 #                               in the portal configuration becomes
 #                               PUBLIC_SCHEME://PUBLIC_HOST:<port>.
-#   IMAGE_REGISTRY              push the images there (with IMAGE_PLATFORM,
-#                               e.g. linux/arm64) instead of importing them
-#                               into the k3d cluster CLUSTER_NAME.
+#   IMAGE_REGISTRY              where the platform images are pushed (ECR),
+#                               with IMAGE_PLATFORM, e.g. linux/arm64.
 #   PORTAL_MCP_TOKEN            token agents use for the portal MCP server.
 #   DEMO_PASSWORD               password of the sample people in Keycloak
 #                               (platform/access/identity/organization.yaml).
-#                               Default "demo" on localhost.
 #   PLATFORM_CA_FILE            CA the pods must trust to reach PUBLIC_HOST.
 #   GIT_URL                     where this script reaches the Git server
-#                               (default http://localhost:3000).
-#   SERVICE_IMAGE_REPOSITORY    where pipelines push service images, with
-#                               JIB_FLAGS (default: a registry in the cluster).
+#                               (default: a port-forward).
+#   SERVICE_IMAGE_REPOSITORY    where pipelines push service images (ECR),
+#                               with JIB_FLAGS. Required when DELIVERY=true.
 #   PORTAL=false                skips the portal. Every capability keeps working
 #                               through the platform API, the MCP server and the CLI.
 #   DELIVERY=false              skips the pipelines and Argo CD.
@@ -36,7 +34,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-source "$ROOT/deploy/local/versions.env"
+source "$ROOT/bootstrap/versions.env"
 
 # Overridable for mirrors or air-gapped setups.
 CROSSPLANE_CHART="${CROSSPLANE_CHART:-crossplane-stable/crossplane}"
@@ -53,13 +51,12 @@ ARGOCD_CHART="${ARGOCD_CHART:-argo/argo-cd}"
 SERVICE_IMAGE_REPOSITORY="${SERVICE_IMAGE_REPOSITORY:-}"
 JIB_FLAGS="${JIB_FLAGS:-}"
 BRANDING_DIR="${BRANDING_DIR:-$ROOT/platform/access/portal/branding}"
-PUBLIC_HOST="${PUBLIC_HOST:-localhost}"
-PUBLIC_SCHEME="${PUBLIC_SCHEME:-http}"
-IMAGE_REGISTRY="${IMAGE_REGISTRY:-}"
+PUBLIC_HOST="${PUBLIC_HOST:?Set PUBLIC_HOST (bootstrap/aws/up.sh does it)}"
+PUBLIC_SCHEME="${PUBLIC_SCHEME:-https}"
+IMAGE_REGISTRY="${IMAGE_REGISTRY:?Set IMAGE_REGISTRY (bootstrap/aws/up.sh does it)}"
 IMAGE_PLATFORM="${IMAGE_PLATFORM:-}"
-# Local demo only: on localhost these are not secrets.
-PORTAL_MCP_TOKEN="${PORTAL_MCP_TOKEN:-platform-starter-kit-local-demo}"
-DEMO_PASSWORD="${DEMO_PASSWORD:-demo}"
+PORTAL_MCP_TOKEN="${PORTAL_MCP_TOKEN:?Set PORTAL_MCP_TOKEN (bootstrap/aws/up.sh does it)}"
+DEMO_PASSWORD="${DEMO_PASSWORD:?Set DEMO_PASSWORD (bootstrap/aws/up.sh does it)}"
 PLATFORM_CA_FILE="${PLATFORM_CA_FILE:-}"
 
 step() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
@@ -112,48 +109,26 @@ step "Installing platform capabilities (platform/capabilities/)"
 
 "$ROOT/platform/capabilities/quality/runtime/install.sh"
 
-# Builds an image and makes it available to the cluster: pushed to
-# IMAGE_REGISTRY, or imported into k3d. No provenance attestations: with
-# Docker Desktop's containerd image store they break 'k3d image import'.
-# Each build gets its own tag so pods always roll. Prints the tag.
+# Builds an image for IMAGE_PLATFORM and pushes it to IMAGE_REGISTRY. No
+# provenance attestations. Each build gets its own tag so pods always roll.
+# Prints the tag.
 load_image() {
-  local image="$1" context="$2" build_args="${3:-}" flags="" id tagged node
-  if [[ -n "$IMAGE_REGISTRY" ]]; then
-    tagged="$IMAGE_REGISTRY/$(basename "${image%:*}"):$(date +%Y%m%d%H%M%S)"
-    # A failed push must stop the installation: otherwise the pods point to
-    # an image that is not in the registry and wait forever to pull it.
-    docker buildx build --provenance=false --sbom=false ${IMAGE_PLATFORM:+--platform "$IMAGE_PLATFORM"} \
-      -t "$tagged" $build_args --push "$context" >&2 \
-      || { echo "Could not build or push $tagged (does its repository exist in the registry?)" >&2; return 1; }
-    echo "$tagged"
-    return
-  fi
-  if docker buildx version >/dev/null 2>&1; then
-    flags="--provenance=false --sbom=false"
-  fi
-  docker build $flags -t "$image" $build_args "$context" >&2
-  id="$(docker image inspect --format '{{.Id}}' "$image")"
-  tagged="${image%:*}:${id:7:12}"
-  docker tag "$image" "$tagged"
-  k3d image import "$tagged" --cluster "$CLUSTER_NAME" >&2
-  node="k3d-$CLUSTER_NAME-server-0"
-  if ! docker exec "$node" crictl inspecti "$tagged" >/dev/null 2>&1; then
-    echo "The image did not reach the cluster, loading it directly into $node." >&2
-    docker save "$tagged" | docker exec -i "$node" ctr -n k8s.io images import - >&2
-  fi
+  local image="$1" context="$2" build_args="${3:-}" tagged
+  tagged="$IMAGE_REGISTRY/$(basename "${image%:*}"):$(date +%Y%m%d%H%M%S)"
+  # A failed push must stop the installation: otherwise the pods point to
+  # an image that is not in the registry and wait forever to pull it.
+  docker buildx build --provenance=false --sbom=false ${IMAGE_PLATFORM:+--platform "$IMAGE_PLATFORM"} \
+    -t "$tagged" $build_args --push "$context" >&2 \
+    || { echo "Could not build or push $tagged (does its repository exist in the registry?)" >&2; return 1; }
   echo "$tagged"
 }
 
-# The manifests use the local addresses. Off localhost, they become the
-# public ones, and the images come from the registry.
+# The manifests use placeholder addresses (http://localhost:<port>): they
+# become the public ones.
 publish() {
-  if [[ "$PUBLIC_HOST" == localhost && "$PUBLIC_SCHEME" == http ]]; then
-    cat
-  else
-    sed -e "s|http://localhost:|$PUBLIC_SCHEME://$PUBLIC_HOST:|g" \
-        -e "s|value: localhost\$|value: $PUBLIC_HOST|" \
-        -e "s|value: \"localhost:\*,|value: \"$PUBLIC_HOST:*,localhost:*,|"
-  fi | if [[ -n "$IMAGE_REGISTRY" ]]; then sed 's|imagePullPolicy: Never|imagePullPolicy: IfNotPresent|'; else cat; fi
+  sed -e "s|http://localhost:|$PUBLIC_SCHEME://$PUBLIC_HOST:|g" \
+      -e "s|value: localhost\$|value: $PUBLIC_HOST|" \
+      -e "s|value: \"localhost:\*,|value: \"$PUBLIC_HOST:*,localhost:*,|"
 }
 
 # Applies the manifests in a folder with the given image.
@@ -272,7 +247,7 @@ print(json.dumps({"apiVersion": "v1", "kind": "Secret", "type": s.get("type", "O
 fi
 deploy "$ROOT/platform/capabilities/api/deploy" platform-starter-kit/platform-api:dev "$IMAGE"
 kubectl -n platform-system set env deployment/platform-api AGENT_IMAGE="$AGENT_TAG" \
-  AGENT_IMAGE_PULL_POLICY="$( [[ -n "$IMAGE_REGISTRY" ]] && echo IfNotPresent || echo Never )" >/dev/null
+  AGENT_IMAGE_PULL_POLICY=IfNotPresent >/dev/null
 kubectl -n platform-system rollout status deployment/platform-api --timeout=180s || diagnose platform-api
 kubectl -n platform-system rollout status deployment/platform-console --timeout=180s || diagnose platform-console
 
@@ -286,9 +261,9 @@ kubectl -n platform-system rollout status deployment/platform-mcp --timeout=180s
 step "Deploying the Git server (Gitea): service repositories, their pipelines and the platform repository"
 publish < "$ROOT/platform/capabilities/delivery/git-server/gitea.yaml" | kubectl apply -f -
 kubectl -n platform-system rollout status deployment/gitea --timeout=180s || diagnose gitea
-# Off localhost, this script reaches the Git server through a port-forward.
+# This script reaches the Git server through a port-forward.
 forward=""
-if [[ -z "${GIT_URL:-}" && "$PUBLIC_HOST" != localhost ]]; then
+if [[ -z "${GIT_URL:-}" ]]; then
   kubectl -n platform-system port-forward svc/gitea 13000:3000 >/dev/null 2>&1 &
   forward=$!
   export GIT_URL=http://localhost:13000
@@ -303,13 +278,8 @@ fi
 "$ROOT/platform/capabilities/delivery/git-server/seed-sample-repos.sh"
 
 if [[ "$DELIVERY" == "true" ]]; then
-  step "Installing the delivery pipeline: Gitea Actions runner and service image registry"
-  if [[ -z "$SERVICE_IMAGE_REPOSITORY" ]]; then
-    kubectl apply -f "$ROOT/platform/capabilities/delivery/registry.yaml"
-    kubectl -n platform-system rollout status deployment/service-images --timeout=120s || diagnose service-images
-    SERVICE_IMAGE_REPOSITORY=10.43.0.200:5000/services
-    JIB_FLAGS="${JIB_FLAGS:--Djib.allowInsecureRegistries=true}"
-  fi
+  step "Installing the delivery pipeline: Gitea Actions runner"
+  [[ -n "$SERVICE_IMAGE_REPOSITORY" ]] || { echo "Set SERVICE_IMAGE_REPOSITORY (bootstrap/aws/up.sh does it)" >&2; exit 1; }
   # What the pipelines of every service repository read (vars.* in .gitea/workflows).
   "$ROOT/platform/capabilities/delivery/set-pipeline-variables.sh" \
     PLATFORM_GIT_HOST=gitea.platform-system.svc:3000 \
@@ -342,6 +312,6 @@ if [[ "$PORTAL" == "true" ]]; then
   kubectl -n platform-system rollout status deployment/portal --timeout=300s || diagnose portal
 fi
 
-# Where people and agents reach the platform: deploy/summary.sh (make info) reads it.
+# Where people and agents reach the platform: bootstrap/summary.sh (make info) reads it.
 kubectl -n platform-system create configmap platform-access --from-literal=baseUrl="$PUBLIC_SCHEME://$PUBLIC_HOST" \
   --dry-run=client -o yaml | kubectl apply -f - >/dev/null

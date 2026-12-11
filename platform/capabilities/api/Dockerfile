@@ -1,5 +1,5 @@
 # The platform API. Build it with the code Golden Paths and the capability
-# schema it serves (deploy/install.sh does this):
+# schema it serves (bootstrap/install.sh does this):
 #   docker build \
 #     --build-context golden-paths=../golden-paths \
 #     --build-context schema=../schema \

@@ -33,7 +33,7 @@ spec:
       containers:
         - name: api
           image: platform-starter-kit/platform-api:dev
-          imagePullPolicy: Never
+          imagePullPolicy: IfNotPresent
           env:
             - name: PORT
               value: "8083"
@@ -66,14 +66,14 @@ spec:
                   name: gitea-admin
                   key: password
             # Signs the tokens that follow one agent task (the portal's form
-            # waits for the pull request with it). deploy/install.sh creates it.
+            # waits for the pull request with it). bootstrap/install.sh creates it.
             - name: AGENT_FOLLOW_SECRET
               valueFrom:
                 secretKeyRef:
                   name: platform-api-follow
                   key: secret
                   optional: true
-            # The platform agents: the runner image (deploy/install.sh sets the
+            # The platform agents: the runner image (bootstrap/install.sh sets the
             # tag it builds) and how the cluster gets it.
             - name: AGENT_IMAGE
               value: platform-starter-kit/platform-agent:dev
@@ -101,7 +101,7 @@ spec:
                   key: token
                   optional: true
           # Model access of the platform assistant (platformctl ask/chat): the
-          # same secret as the platform agents, copied by deploy/install.sh.
+          # same secret as the platform agents, copied by bootstrap/install.sh.
           # Without it the assistant answers that it has no model access.
           envFrom:
             - secretRef:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Deletes the platform on AWS, everything make aws-up created. The CA and the
-# tokens stay in deploy/aws/.state for the next demo.
+# Deletes the platform on AWS, everything make up created. The CA and the
+# tokens stay in bootstrap/aws/.state for the next demo.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-AWS_DIR="$ROOT/deploy/aws"
+AWS_DIR="$ROOT/bootstrap/aws"
 STATE="$AWS_DIR/.state"
 TOFU="${TOFU:-$(command -v tofu || command -v terraform || true)}"
 
@@ -60,7 +60,7 @@ for attempt in 1 2 3; do
   if "$TOFU" -chdir="$AWS_DIR" destroy -input=false -auto-approve; then
     break
   fi
-  [[ "$attempt" == 3 ]] && { echo "OpenTofu could not delete everything. Run make aws-down again." >&2; exit 1; }
+  [[ "$attempt" == 3 ]] && { echo "OpenTofu could not delete everything. Run make down again." >&2; exit 1; }
   step "Something still depends on the network: deleting leftover network interfaces and trying again"
   delete_leftover_interfaces
   sleep 30

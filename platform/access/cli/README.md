@@ -57,6 +57,6 @@ export PLATFORM_TOKEN="$(platform/access/cli/platformctl.py token --client codex
 
 | Setting | Default |
 |---|---|
-| `PLATFORM_API_URL` | `http://localhost:8083` (`make up`); on AWS `https://<host>:8083`, with the demo CA trusted (`SSL_CERT_FILE`) |
+| `PLATFORM_API_URL` | `https://<host>:8083` (`make info` prints it; the code default is `http://localhost:8083`), with the demo CA trusted (`SSL_CERT_FILE`) |
 | `PLATFORM_ISSUER` | `http://localhost:8180/realms/platform`; on AWS `https://<host>:8180/realms/platform` |
 | `PLATFORM_TOKEN` | An access token to use instead of the one from `login` (automation) |

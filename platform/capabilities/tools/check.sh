@@ -5,12 +5,12 @@
 # 1. The definition follows the schema and the generated files keep it (capctl).
 # 2. Every example renders with its composition (crossplane render).
 # 3. The guardrails pass their policy tests (kyverno test).
-# 4. With a cluster from `make up`: installs it and runs the acceptance tests,
+# 4. With the platform from `make up` (kubectl pointing at it): installs it and runs the acceptance tests,
 #    as a person and as an agent.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
-source "$ROOT/deploy/local/versions.env"
+source "$ROOT/bootstrap/versions.env"
 NAME="${1:?usage: check.sh NAME [--no-e2e]}"
 E2E=true
 [[ "${2:-}" == "--no-e2e" ]] && E2E=false

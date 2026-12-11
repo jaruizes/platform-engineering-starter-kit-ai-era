@@ -9,7 +9,7 @@
 #   build.sh BRANDING_DIR OUT_DIR
 #
 # OUT_DIR gets theme.properties, messages_*.properties and a resources/
-# folder; deploy/install.sh turns them into ConfigMaps.
+# folder; bootstrap/install.sh turns them into ConfigMaps.
 set -euo pipefail
 
 BRANDING_DIR="$1"

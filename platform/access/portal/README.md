@@ -15,7 +15,7 @@
 | [`branding/`](branding) | Title, organization name, logos, favicon, colors and font of the light and dark themes, sign-in illustration and texts of the sign-in (portal and Keycloak) and home pages. `BRANDING_DIR=<folder> make up` brands the portal for another company without changing code |
 | [`deploy/`](deploy) | Identity, permissions and deployment in the cluster |
 
-`make up` at the root of the repository builds it with the [`Dockerfile`](Dockerfile) and deploys it at <http://localhost:7007>. The image also carries the [engineering standards](../../cognitive/knowledge/standards) and the documentation of each capability, built as TechDocs, and the capability definition schema:
+`make up` at the root of the repository builds it with the [`Dockerfile`](Dockerfile) and deploys it on port 7007 of the platform load balancer (`make info` prints the address). The image also carries the [engineering standards](../../cognitive/knowledge/standards) and the documentation of each capability, built as TechDocs, and the capability definition schema:
 
 ```bash
 docker build --build-context standards=../../cognitive/knowledge/standards --build-context capabilities=../../platform/capabilities \

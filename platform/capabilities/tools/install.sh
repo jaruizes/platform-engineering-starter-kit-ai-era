@@ -2,7 +2,7 @@
 # Installs capabilities in the current cluster: the platform API (XRD), what
 # Crossplane needs to build it, how it is built and its guardrails.
 #   platform/capabilities/tools/install.sh [NAME ...]   (contract-defined capabilities by default)
-# Golden Path runtime (e.g. environments) is installed separately by deploy/install.sh.
+# Golden Path runtime (e.g. environments) is installed separately by bootstrap/install.sh.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")/../infrastructure" && pwd)"

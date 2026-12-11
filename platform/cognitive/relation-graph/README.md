@@ -56,7 +56,7 @@ index for search by meaning.
 ## Running it
 
 - [`deploy/falkordb.yaml`](deploy/falkordb.yaml): FalkorDB in
-  `platform-system`, installed by `make up` / `make aws-up`. Only the platform
+  `platform-system`, installed by `make up`. Only the platform
   API reaches it. The graph is rebuilt from the catalog every minute
   (`RELATION_GRAPH_TTL`) or on demand (`platformctl graph --sync`), so it needs
   no storage of its own.
