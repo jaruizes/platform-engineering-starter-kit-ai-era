@@ -46,6 +46,8 @@ flowchart LR
 | **Agent tooling** | 10 shared skills and one `AGENTS.md`, wired into Claude Code, Codex and Gemini CLI through symlinks | Agents |
 | **Metrics** | A read-only console with approvals, estimated cost per team and AI-era counters, also in Prometheus format | Console |
 
+The [demo](../demo/README.md) shows each of these capabilities in a short episode.
+
 Shown in the portal as **coming soon** (the card only records the request): AI gateway, knowledge base, S3 bucket, search index, secrets vault, test agent and DevOps agent.
 
 ## Runtime and quality of the repository

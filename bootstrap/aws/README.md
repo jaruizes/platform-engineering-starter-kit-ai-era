@@ -57,7 +57,7 @@ image creation and GitOps changes. To open the human UI, run
 `sonar-admin-auth` Secret in `platform-system`. The service quality card and
 `get_quality_status` MCP tool expose commit-linked gate evidence.
 
-For a complete human/agent workflow, see the [quality-gated Spring scenario](../../demo/guides/quality-gated-spring.md).
+For a complete human/agent workflow, see [episode 5 of the demo](../../demo/episodes/05-sdd-de-la-spec-al-servicio.md).
 
 ## Delete it
 

@@ -10,7 +10,7 @@ alias platformctl=platform/access/cli/platformctl.py
 
 ## Conectarse
 
-En local no hace falta configurar nada. En AWS, `make info` imprime la línea `export PLATFORM_API_URL=... PLATFORM_ISSUER=... SSL_CERT_FILE=...` que hay que ejecutar antes.
+`make info` imprime la línea `export PLATFORM_API_URL=... PLATFORM_ISSUER=... SSL_CERT_FILE=...` que hay que ejecutar antes.
 
 ```bash
 platformctl login            # abre un enlace de Keycloak: entrar como una persona de users-and-teams.md
@@ -46,9 +46,9 @@ Las personas, sus equipos y la contraseña: [usuarios y equipos](users-and-teams
 | El grafo de relaciones: qué tiene y dónde vive | `platformctl graph [--sync]` | Cualquiera |
 | Preguntar o pedir algo con tus palabras | `platformctl ask "¿qué se rompe si cae legacy-orders-service?"` · `platformctl chat` | Cualquiera: el asistente puede lo mismo que tú, y pregunta antes de cambiar nada |
 
-## Guiones por escenario
+## Ejemplos por episodio
 
-**Recorrido por la plataforma** ([guía](guides/platform-tour.md)), como **sofia** (payments):
+**Una persona pide lo que necesita** ([episodio 1](episodes/01-una-persona-pide-lo-que-necesita.md)), como **sofia** (payments):
 
 ```bash
 platformctl request-environment payments payments-dev "Test refunds" --size medium --ttl 48
@@ -56,14 +56,14 @@ platformctl request-environment checkout checkout-dev "Not mine"     # denegado:
 platformctl environments
 ```
 
-Aprobaciones, como **carlos** (aprobador de checkout), después de que el agente de marta pida un entorno grande:
+Aprobaciones ([episodio 3](episodes/03-guardarrailes-y-aprobacion-humana.md)), como **carlos** (aprobador de checkout), después de que el agente de marta pida un entorno grande:
 
 ```bash
 platformctl approvals
 platformctl approve <id> --note "Prueba de carga de la semana"
 ```
 
-**Agentes de plataforma y cadena de suministro** ([guía](guides/agents-and-supply-chain.md)), como **marta** (checkout):
+**Agentes de plataforma y cadena de suministro** (episodios [9](episodes/09-agentes-de-plataforma.md) y [10](episodes/10-cadena-de-suministro.md)), como **marta** (checkout):
 
 ```bash
 platformctl agents
@@ -78,7 +78,7 @@ platformctl agent run vulnerability-fix repository=notifications-service
 platformctl agent run pr-review repository=notifications-service pullRequest=1 focus=security
 ```
 
-**¿Qué se cae si falla X?** ([guía](guides/what-breaks-if.md)), como **marta** (checkout), con la tienda desplegada (`make shop-up`):
+**¿Qué se cae si falla X?** ([episodio 11](episodes/11-que-se-cae-si-falla.md)), como **marta** (checkout), con la tienda desplegada (`make shop-up`):
 
 ```bash
 platformctl graph --sync
@@ -135,7 +135,7 @@ export PLATFORM_TOKEN="$(platformctl token --client codex)"
 
 | Variable | Por defecto |
 |---|---|
-| `PLATFORM_API_URL` | `http://localhost:8083`; en AWS, `https://<host>:8083` (`make info`) |
-| `PLATFORM_ISSUER` | `http://localhost:8180/realms/platform`; en AWS, `https://<host>:8180/realms/platform` |
-| `SSL_CERT_FILE` | En AWS, la CA de la demo: `deploy/aws/.state/ca.pem` |
+| `PLATFORM_API_URL` | `https://<host>:8083` (`make info`) |
+| `PLATFORM_ISSUER` | `https://<host>:8180/realms/platform` |
+| `SSL_CERT_FILE` | La CA de la demo: `bootstrap/aws/.state/ca.pem` |
 | `PLATFORM_TOKEN` | Un token que se usa en lugar del de `login` (automatización) |

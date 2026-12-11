@@ -30,20 +30,16 @@ resolve() {
   esac
 }
 
-# The Git server: localhost:3000 with make up; otherwise (make aws-up) through
-# a port-forward, like deploy/install.sh does.
+# The Git server, through a port-forward (unless GIT_URL says otherwise), like
+# bootstrap/install.sh does.
 forward=""
 trap '[[ -n "$forward" ]] && kill "$forward" 2>/dev/null || true' EXIT
 git_server() {
   if [[ -z "${GIT_URL:-}" ]]; then
-    if curl -fsS -o /dev/null --max-time 3 http://localhost:3000/api/v1/version 2>/dev/null; then
-      export GIT_URL=http://localhost:3000
-    else
-      kubectl -n platform-system port-forward svc/gitea 13000:3000 >/dev/null 2>&1 &
-      forward=$!
-      export GIT_URL=http://localhost:13000
-      for _ in $(seq 1 30); do curl -fsS -o /dev/null --max-time 2 "$GIT_URL/api/v1/version" 2>/dev/null && break; sleep 1; done
-    fi
+    kubectl -n platform-system port-forward svc/gitea 13000:3000 >/dev/null 2>&1 &
+    forward=$!
+    export GIT_URL=http://localhost:13000
+    for _ in $(seq 1 30); do curl -fsS -o /dev/null --max-time 2 "$GIT_URL/api/v1/version" 2>/dev/null && break; sleep 1; done
   fi
 }
 

@@ -2,7 +2,7 @@
 
 A Thinnest Viable Platform that serves **developers and AI agents with the same capabilities**: governed self-service on Golden Paths, inside guardrails, through a portal, a CLI and an MCP server.
 
-It is both a **demo** (a platform serving a person and an agent in 15–20 minutes) and an **accelerator** (fork it and adapt it). It is the second generation of the [Platform Engineering Starter Kit](https://github.com/jaruizes/platform-eng-starter-kit).
+It is both a **demo** ([a series of short episodes](demo/README.md), from a person using the portal to an agent building a platform capability) and an **accelerator** (fork it and adapt it). It is the second generation of the [Platform Engineering Starter Kit](https://github.com/jaruizes/platform-eng-starter-kit).
 
 > **Status: work in progress.** See [what works today](docs/current-state.md) and the [roadmap](docs/roadmap.md).
 
@@ -33,7 +33,7 @@ flowchart LR
 | [`platform/governance/policies`](platform/governance/policies) | Guardrails as code (Kyverno) |
 | [`platform/integrations/crossplane`](platform/integrations/crossplane) | Crossplane control plane support |
 | [`bootstrap`](bootstrap) | AWS infrastructure (OpenTofu) and the platform installer |
-| [`demo`](demo) | Demo guides, specs, data, sample repositories and users |
+| [`demo`](demo) | Demo episodes (one script each, ready to record), specs, data, sample repositories and users |
 | [`docs`](docs) | Architecture, current state and roadmap |
 
 ## Run it

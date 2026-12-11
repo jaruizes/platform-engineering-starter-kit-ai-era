@@ -75,4 +75,4 @@ FALKORDB_URL=redis://localhost:6379 python3 -m pytest -q platform/cognitive/rela
 
 The tests use the demo shop ([`demo/shop`](../../../demo/shop)), and both
 stores must give the same answers. The demo is in
-[`demo/guides/what-breaks-if.md`](../../../demo/guides/what-breaks-if.md).
+[`demo/episodes/11-que-se-cae-si-falla.md`](../../../demo/episodes/11-que-se-cae-si-falla.md).

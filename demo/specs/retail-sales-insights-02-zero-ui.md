@@ -113,4 +113,4 @@ El canal de IA no permitirá añadir, actualizar o borrar ventas, productos o ti
 
 Asistente generalista de retail, recomendaciones comerciales automáticas, predicción de ventas, SQL generado libremente, edición de datos, nuevas fuentes, datos de clientes y uso de información real.
 
-Esta es una **especificación de producto**. Las instrucciones para demostrarla mediante las capacidades actuales del Starter Kit están en la [guía de ejecución](../guides/retail-sales-insights-runbook.md), no en esta spec.
+Esta es una **especificación de producto**. Las instrucciones para demostrarla mediante las capacidades actuales del Starter Kit están en la [guía de ejecución](../episodes/06-de-la-spec-a-zero-ui.md), no en esta spec.

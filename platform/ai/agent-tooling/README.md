@@ -31,6 +31,6 @@ The Retail specs describe **expected product behavior**, not a prescribed
 MCP workflow. See [Retail Spec 01](../../../demo/specs/retail-sales-insights-01-app.md)
 and [Retail Spec 02](../../../demo/specs/retail-sales-insights-02-zero-ui.md).
 The tool-by-tool demo path is intentionally isolated in the
-[presenter's runbook](../../../demo/guides/retail-sales-insights-runbook.md).
+[presenter's guide](../../../demo/episodes/06-de-la-spec-a-zero-ui.md).
 Keep platform discovery and execution rules in these agent instructions and
 skills, not in product specifications.

@@ -15,6 +15,7 @@ What is done, what is next, and the known gaps between the target design and the
 | Engineering standards and relation graph | ✅ Done | |
 | Platform agents (upgrade, API docs, vulnerability fix, PR review) | ✅ Done | Test and DevOps agents are "coming soon" |
 | Platform on AWS (OpenTofu) | ✅ Done | Single presenter, local OpenTofu state |
+| Demo as a series of episodes, with versions per audience and a recording guide | ✅ Done | Not yet rehearsed end to end on AWS |
 | Real login on AWS (public domain, Keycloak in production mode) | 🚧 Partial | Keycloak runs in development mode with the kit's own CA |
 | Cost per team | 🚧 Partial | Estimated per environment size in the composition, not measured |
 | AI gateway (LiteLLM: models, quotas, cost per team and per agent) | 🗺️ Planned | "Coming soon" card in the portal |
@@ -31,7 +32,7 @@ What is done, what is next, and the known gaps between the target design and the
 
 ## Next steps, in order of impact
 
-1. **Demo iteration.** Align [`demo/`](../demo) with the AWS-only bootstrap (it still mentions `make aws-up`, `localhost` URLs and the local mode), add a demo catalog (duration, message, prerequisites such as model access) and replace screenshots with diagrams.
+1. **Rehearse the demo episodes on AWS** ([`demo/`](../demo/README.md)) and record them. The ones marked ⚠️ have not been run end to end on a cluster yet: the demo shop (episode 11), Codex and Gemini CLI against AWS (episode 4) and building a new capability live (episode 8).
 2. **AI gateway and real cost.** LiteLLM with quotas per team, and cost per team and per agent task from measured data. It closes the third act of the demo ("what was created, by whom, and how much it costs").
 3. **Resource profiles.** Measure what the platform consumes and offer profiles (for example minimal, demo, full) on top of the existing `PORTAL=false` and `DELIVERY=false` switches, to size the node group.
 4. **Hardening list** (below), visible for anyone using the kit as an accelerator.

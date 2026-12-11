@@ -17,9 +17,8 @@ if kubectl -n platform-system get deployment gitea >/dev/null 2>&1; then
   echo "Deleting the repositories created from templates..."
   user="$(kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.username}' | base64 -d)"
   password="$(kubectl -n platform-system get secret gitea-admin -o jsonpath='{.data.password}' | base64 -d)"
-  # On a laptop the Git server is at localhost:3000; elsewhere (AWS), through a port-forward.
-  export GIT_URL="${GIT_URL:-http://localhost:3000}"
-  if ! curl -fsS "$GIT_URL/api/healthz" >/dev/null 2>&1; then
+  # The Git server is reached through a port-forward, unless GIT_URL says otherwise.
+  if [[ -z "${GIT_URL:-}" ]]; then
     kubectl -n platform-system port-forward svc/gitea 13000:3000 >/dev/null 2>&1 &
     trap 'kill $! 2>/dev/null || true' EXIT
     export GIT_URL=http://localhost:13000

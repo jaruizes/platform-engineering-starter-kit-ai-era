@@ -74,7 +74,7 @@ make capability NAME=postgres-database   # platform/capabilities/tools/check.sh 
 4. **Acceptance tests** with a cluster from `make up`: installs the capability (`tools/install.sh`) and runs `tests/e2e` as a person and as an agent. `--no-e2e` skips them.
 5. **Traceability** (`tools/capctl.py trace`): writes `TRACEABILITY.md`, with a checklist for what only a person can judge.
 
-CI runs steps 1 to 3 on every pull request ([`.github/workflows/capabilities.yml`](../../.github/workflows/capabilities.yml)); the acceptance tests, in a local platform without the portal, run by hand (Actions > Platform capabilities > Run workflow) because they take several minutes.
+CI runs steps 1 to 3 on every pull request ([`.github/workflows/capabilities.yml`](../../.github/workflows/capabilities.yml)). The acceptance tests need the platform on AWS (`make up`): run `check.sh <name>` with `kubectl` pointing at it and `PLATFORM_MCP_URL`, `PLATFORM_ISSUER` and `SSL_CERT_FILE` set to the values `make info` prints.
 
 Tools: Python 3.12 with [`requirements.txt`](requirements.txt), the [Crossplane CLI](https://docs.crossplane.io/latest/cli/) and the [Kyverno CLI](https://kyverno.io/docs/kyverno-cli/), in the versions of [`versions.env`](../../bootstrap/versions.env).
 
@@ -88,4 +88,4 @@ Nothing in the portal or the MCP server is specific to a capability: both discov
 
 ## Proposing a new one
 
-In the portal, **Self Service → New platform capability**. The form has one page per section of the schema and checks the definition before submitting. It opens a pull request in the platform repository (locally, <http://localhost:3000/platform/platform-starter-kit>, seeded by `make up`) and the proposal appears in the catalog with lifecycle `proposed`. Then, on that branch, ask Claude Code: *"Build the capability in this pull request"*.
+In the portal, **Self Service → New platform capability**. The form has one page per section of the schema and checks the definition before submitting. It opens a pull request in the platform repository (`https://<host>:3000/platform/platform-starter-kit`, seeded by `make up`) and the proposal appears in the catalog with lifecycle `proposed`. Then, on that branch, ask Claude Code: *"Build the capability in this pull request"*.
